@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { usePlayer } from "../context/PlayerContext"
+import { GlassButton } from "@/components/liquid-glass"
 
 function formatTime(seconds) {
   const s = Math.floor(Math.max(0, seconds))
@@ -150,11 +151,9 @@ export default function PlayerBar() {
                   </svg>
                 </button>
 
-                <button onClick={togglePlay} disabled={empty}
-                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200
-                    ${empty
-                      ? "bg-white/[0.03] border border-white/[0.04] text-white/15 cursor-default"
-                      : "bg-white/[0.10] border border-white/[0.12] text-white hover:bg-white/[0.18] hover:scale-105 active:scale-95"}`}>
+                <GlassButton onClick={togglePlay} disabled={empty} size="md"
+                  className={`text-white ${empty ? "text-white/15 cursor-default" : "hover:scale-105 active:scale-95"}`}
+                  style={{ padding: 0, width: 40, height: 40 }}>
                   {isPlaying ? (
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" opacity={empty ? 0.2 : 0.85}>
                       <rect x="6" y="4" width="4" height="16" rx="1" />
@@ -165,7 +164,7 @@ export default function PlayerBar() {
                       <polygon points="6,2 20,12 6,22" />
                     </svg>
                   )}
-                </button>
+                </GlassButton>
 
                 <button onClick={next} disabled={empty}
                   className={`transition-colors p-1 ${empty ? "text-white/15 cursor-default" : "text-white/40 hover:text-white/75"}`}>

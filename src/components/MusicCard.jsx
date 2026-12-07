@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react"
 import { usePlayer } from "../context/PlayerContext"
+import { GlassCard } from "@/components/liquid-glass"
 
 /* ── QR 码（简易 SVG 格子）── */
 function QRCode({ url }) {
@@ -681,9 +682,9 @@ export default function MusicCard({ song, index }) {
   function handleLike(e) { e.stopPropagation(); toggleLike?.(song.id, song.isLiked) }
 
   return (
-    <div
+    <GlassCard
       onClick={() => play(index)}
-      className="group relative rounded-[18px] overflow-hidden cursor-pointer
+      className="group relative rounded-[18px] cursor-pointer
                  transition-all duration-500 ease-out
                  hover:-translate-y-[3px] hover:shadow-xl"
       style={{
@@ -691,8 +692,10 @@ export default function MusicCard({ song, index }) {
         boxShadow: `0 2px 12px rgba(0,0,0,0.35)`,
       }}
     >
-      <AMGradient song={song} />
-      <AnimatedPattern song={song} />
+      <div className="absolute inset-0 overflow-hidden rounded-[inherit]">
+        <AMGradient song={song} />
+        <AnimatedPattern song={song} />
+      </div>
 
       {/* 左上角分类标签 */}
       <div className="absolute top-3.5 left-3.5 z-10">
@@ -766,6 +769,6 @@ export default function MusicCard({ song, index }) {
           </div>
         </div>
       </div>
-    </div>
+    </GlassCard>
   )
 }

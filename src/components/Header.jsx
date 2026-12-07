@@ -1,3 +1,5 @@
+import { GlassButton } from "@/components/liquid-glass"
+
 export default function Header() {
   return (
     <header className="relative pt-12 pb-8 px-6 text-center">
@@ -56,20 +58,16 @@ export default function Header() {
         </p>
 
         {/* AI POWERED — Pill Glassmorphism Badge */}
-        <button
-          className="inline-flex items-center gap-1.5 mt-5 px-4 py-1.5 rounded-full
-                     bg-white/[0.06] backdrop-blur-xl
-                     border border-[#00F5D4]/35
-                     text-[10px] font-medium tracking-[0.2em] uppercase
-                     text-[#00F5D4]/75
-                     transition-all duration-700
-                     hover:border-[#00F5D4]/70 hover:text-[#00F5D4]
+        <GlassButton
+          size="sm"
+          className="mt-5 text-[10px] font-medium tracking-[0.2em] uppercase
+                     text-[#00F5D4]/75 hover:text-[#00F5D4]
                      animate-[breathe_3s_ease-in-out_infinite]"
           style={{ fontFamily: "'Space Grotesk', sans-serif" }}
         >
           <span className="w-1 h-1 rounded-full bg-[#00F5D4]/70" />
           AI Powered
-        </button>
+        </GlassButton>
       </div>
     </header>
   )
