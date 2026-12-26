@@ -1,9 +1,94 @@
-import { useState, useCallback, useRef } from "react"
+import { useState, useCallback, useRef, useEffect } from "react"
 
-export default function LyricEditor({ lyrics, onChange }) {
+function getToken() {
+  return sessionStorage.getItem("admin_password") || ""
+}
+
+function fmt(sec) {
+  const s = Math.max(0, Number(sec) || 0)
+  const m = Math.floor(s / 60)
+  const r = (s % 60).toFixed(1).padStart(4, "0")
+  return `${m}:${r}`
+}
+
+/* Parse standard .lrc [mm:ss.xx], legacy "12.5 text", or plain untimed lines */
+function parseSmartLyrics(rawText = "") {
+  const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  const parsed = []
+  let hasTimestamps = false
+
+  for (const line of lines) {
+    // Skip LRC metadata headers like [ar:...], [ti:...], [al:...]
+    if (/^\[(?:ar|ti|al|by|offset):/i.test(line)) continue
+
+    // 1. Standard LRC format: [01:23.45] lyric text (supports multiple timestamps per line)
+    const lrcMatches = [...line.matchAll(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g)]
+    if (lrcMatches.length > 0) {
+      const text = line.replace(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g, "").trim()
+      if (!text) continue
+      hasTimestamps = true
+      for (const m of lrcMatches) {
+        const min = Number(m[1])
+        const sec = Number(m[2])
+        const frac = m[3] ? Number(`0.${m[3]}`) : 0
+        parsed.push({ time: Number((min * 60 + sec + frac).toFixed(1)), text })
+      }
+      continue
+    }
+
+    // 2. Legacy format: "36.5 lyric text"
+    const numMatch = line.match(/^(\d+(?:\.\d+)?)\s+(.+)$/)
+    if (numMatch) {
+      hasTimestamps = true
+      parsed.push({ time: Number(Number(numMatch[1]).toFixed(1)), text: numMatch[2].trim() })
+      continue
+    }
+
+    // 3. Plain untimed lyric line
+    parsed.push({ time: 0, text: line })
+  }
+
+  if (hasTimestamps) {
+    parsed.sort((a, b) => a.time - b.time)
+  }
+  return { parsed, hasTimestamps }
+}
+
+export default function LyricEditor({
+  lyrics = [],
+  onChange,
+  previewAudioUrl = "",
+  ensureUploadedAudioUrl,
+}) {
   const [bulkText, setBulkText] = useState("")
   const [showBulk, setShowBulk] = useState(false)
-  const autoParsedRef = useRef(false)
+  const [includeBilingual, setIncludeBilingual] = useState(false)
+  const [aligning, setAligning] = useState(false)
+  const [alignNotice, setAlignNotice] = useState("")
+  const [alignError, setAlignError] = useState("")
+
+  // Built-in preview player + Tap-to-Sync spacebar calibration
+  const audioRef = useRef(null)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [curTime, setCurTime] = useState(0)
+  const [tapMode, setTapMode] = useState(false)
+  const [tapCursor, setTapCursor] = useState(0)
+
+  useEffect(() => {
+    const audio = audioRef.current
+    if (!audio) return
+    const onTime = () => setCurTime(audio.currentTime)
+    const onPlay = () => setIsPlaying(true)
+    const onPause = () => setIsPlaying(false)
+    audio.addEventListener("timeupdate", onTime)
+    audio.addEventListener("play", onPlay)
+    audio.addEventListener("pause", onPause)
+    return () => {
+      audio.removeEventListener("timeupdate", onTime)
+      audio.removeEventListener("play", onPlay)
+      audio.removeEventListener("pause", onPause)
+    }
+  }, [previewAudioUrl])
 
   function updateLine(index, field, value) {
     const next = lyrics.map((l, i) => (i === index ? { ...l, [field]: value } : l))
@@ -15,103 +100,266 @@ export default function LyricEditor({ lyrics, onChange }) {
   }
 
   function addLine() {
-    onChange([...lyrics, { time: 0, text: "" }])
+    onChange([...lyrics, { time: Number(curTime.toFixed(1)), text: "" }])
   }
 
-  const parseBulk = useCallback((text) => {
-    const lines = text.trim().split("\n").filter(l => l.trim())
-    const parsed = []
-    for (const line of lines) {
-      const match = line.match(/^(\d+(?:\.\d+)?)\s+(.+)/)
-      if (match) {
-        parsed.push({ time: Number(match[1]), text: match[2] })
+  function shiftAll(delta) {
+    const shifted = lyrics.map((l) => ({
+      ...l,
+      time: Math.max(0, Number(((Number(l.time) || 0) + delta).toFixed(1))),
+    }))
+    onChange(shifted)
+  }
+
+  const stampLineAtCurrent = useCallback((index) => {
+    const t = Number((audioRef.current?.currentTime || curTime || 0).toFixed(1))
+    const next = lyrics.map((l, i) => (i === index ? { ...l, time: t } : l))
+    onChange(next)
+    if (index + 1 < lyrics.length) {
+      setTapCursor(index + 1)
+    } else {
+      setTapMode(false)
+    }
+  }, [curTime, lyrics, onChange])
+
+  // Spacebar Tap-to-Sync listener when Tap Mode is active
+  useEffect(() => {
+    if (!tapMode) return
+    const onKeyDown = (e) => {
+      if (e.code === "Space") {
+        e.preventDefault()
+        if (tapCursor < lyrics.length) {
+          stampLineAtCurrent(tapCursor)
+        }
+      } else if (e.code === "Escape") {
+        setTapMode(false)
       }
     }
-    return parsed
-  }, [])
-
-  // Auto-parse on EVERY change: immediately sync bulk text to lyrics state
-  function handleBulkTextChange(text) {
-    setBulkText(text)
-    const parsed = parseBulk(text)
-    if (parsed.length > 0) {
-      autoParsedRef.current = true
-      onChange(parsed)
-    }
-  }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [tapMode, tapCursor, lyrics.length, stampLineAtCurrent])
 
   function handleBulkImport() {
-    const parsed = parseBulk(bulkText)
+    const { parsed } = parseSmartLyrics(bulkText)
     if (parsed.length > 0) {
       onChange(parsed)
       setBulkText("")
       setShowBulk(false)
-      autoParsedRef.current = false
+      setAlignError("")
     }
   }
 
-  function handleSwitchToSingle() {
-    if (!autoParsedRef.current && bulkText.trim()) {
-      const parsed = parseBulk(bulkText)
-      if (parsed.length > 0) onChange(parsed)
+  function handleLrcFileUpload(e) {
+    const f = e.target.files?.[0]
+    if (!f) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      const content = String(reader.result || "")
+      const { parsed } = parseSmartLyrics(content)
+      if (parsed.length > 0) {
+        onChange(parsed)
+        setShowBulk(false)
+        setAlignNotice(`已从 ${f.name} 导入 ${parsed.length} 行歌词`)
+      }
     }
-    setBulkText("")
-    setShowBulk(false)
-    autoParsedRef.current = false
+    reader.readAsText(f)
+    e.target.value = ""
   }
 
-  const bulkLineCount = bulkText.trim() ? bulkText.trim().split("\n").filter(l => l.trim()).length : 0
+  async function handleAutoAlign() {
+    setAlignError("")
+    setAlignNotice("")
+
+    const rawSource = showBulk && bulkText.trim()
+      ? bulkText.trim()
+      : lyrics.map((l) => l.text).filter(Boolean).join("\n")
+
+    if (!rawSource) {
+      setAlignError("请先粘贴或输入纯文本歌词，再点击 AI 自动对齐")
+      return
+    }
+
+    setAligning(true)
+    try {
+      const publicUrl = await ensureUploadedAudioUrl?.()
+      if (!publicUrl) {
+        throw new Error("请先上传 MP3 音频文件后再使用云端 AI 对齐")
+      }
+
+      const res = await fetch("/api/admin/align-lyrics", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({
+          audioUrl: publicUrl,
+          rawLyrics: rawSource,
+          includeBilingual,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(data.error || "AI 自动对齐失败")
+      }
+
+      onChange(data.lyrics || [])
+      setBulkText("")
+      setShowBulk(false)
+      setAlignNotice(`已完成 AI 对齐（${data.lyrics?.length || 0} 行 · ${data.model || "Gemini"}），可使用下方微调条复核`)
+    } catch (err) {
+      setAlignError(err.message || "AI 自动对齐失败")
+    } finally {
+      setAligning(false)
+    }
+  }
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <label className="text-xs text-white/40 tracking-wider uppercase">歌词</label>
-        <div className="flex items-center gap-3">
-          <span className="text-[10px] text-white/20">{lyrics.length} 行</span>
+    <div className="space-y-3 p-4 rounded-2xl bg-white/[0.02] border border-white/[0.08]">
+      {/* Header Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <label className="text-xs font-medium text-white/75 tracking-wider uppercase">
+            歌词时间轴工作台
+          </label>
+          <span className="font-mono-num text-[10px] px-2 py-0.5 rounded-full bg-white/[0.06] text-white/50">
+            {lyrics.length} 行
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] text-white/70 cursor-pointer transition">
+            导入 .lrc
+            <input type="file" accept=".lrc,.txt" className="hidden" onChange={handleLrcFileUpload} />
+          </label>
           <button
             type="button"
-            onClick={() => {
-              if (showBulk) {
-                handleSwitchToSingle()
-              } else {
-                setShowBulk(true)
-              }
-            }}
-            className="text-[10px] text-cyan-400/60 hover:text-cyan-300 transition-colors"
+            onClick={() => setShowBulk((v) => !v)}
+            className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] text-white/75 transition cursor-pointer"
           >
-            {showBulk ? "返回逐行" : "批量导入"}
+            {showBulk ? "返回逐行视图" : "批量粘贴 / 纯文本"}
           </button>
         </div>
       </div>
 
+      {/* AI Auto-Align Action Strip */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/[0.07]">
+        <div className="flex items-center gap-3 flex-wrap">
+          <button
+            type="button"
+            onClick={handleAutoAlign}
+            disabled={aligning}
+            className="px-3.5 py-1.5 rounded-lg bg-white text-black text-xs font-semibold hover:bg-white/90 disabled:opacity-40 transition cursor-pointer"
+          >
+            {aligning ? "正在听歌对齐中..." : "✨ AI 自动对齐时间轴"}
+          </button>
+          <label className="flex items-center gap-1.5 text-[11px] text-white/60 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={includeBilingual}
+              onChange={(e) => setIncludeBilingual(e.target.checked)}
+              className="rounded border-white/25 bg-transparent accent-white"
+            />
+            外语歌词顺手补中文双语
+          </label>
+        </div>
+        <span className="font-mono-num text-[10px] text-white/35">
+          Gemini Free Tier / 免费打点双模式
+        </span>
+      </div>
+
+      {alignNotice && (
+        <div className="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs">
+          {alignNotice}
+        </div>
+      )}
+      {alignError && (
+        <div className="px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs leading-relaxed">
+          {alignError}
+        </div>
+      )}
+
+      {/* Built-in Audio Preview + Tap-to-Sync + Global Offset Fine-Tuning */}
+      {previewAudioUrl && !showBulk && (
+        <div className="p-3 rounded-xl bg-black/30 border border-white/[0.07] space-y-2.5">
+          <audio ref={audioRef} src={previewAudioUrl} controls className="w-full h-8 opacity-90" />
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  const nextMode = !tapMode
+                  setTapMode(nextMode)
+                  if (nextMode) {
+                    setTapCursor(0)
+                    audioRef.current?.play().catch(() => {})
+                  }
+                }}
+                className={`px-3 py-1 rounded-lg text-[11px] font-medium border transition cursor-pointer ${
+                  tapMode
+                    ? "bg-amber-400 text-black border-amber-300"
+                    : "bg-white/[0.06] text-white/80 border-white/10 hover:bg-white/[0.12]"
+                }`}
+              >
+                {tapMode ? `打点中：按空格标记第 ${tapCursor + 1} 行 (Esc 退出)` : "⌨️ 边听边按空格一键打点"}
+              </button>
+              {tapMode && tapCursor < lyrics.length && (
+                <button
+                  type="button"
+                  onClick={() => stampLineAtCurrent(tapCursor)}
+                  className="px-2.5 py-1 rounded-lg bg-white text-black text-[11px] font-semibold cursor-pointer"
+                >
+                  标记此句 ({fmt(curTime)})
+                </button>
+              )}
+            </div>
+
+            {lyrics.length > 0 && (
+              <div className="flex items-center gap-1 font-mono-num text-[10px]">
+                <span className="text-white/35 mr-1">全局微调:</span>
+                {[-0.5, -0.2, 0.2, 0.5].map((delta) => (
+                  <button
+                    key={delta}
+                    type="button"
+                    onClick={() => shiftAll(delta)}
+                    className="px-2 py-0.5 rounded bg-white/[0.06] hover:bg-white/[0.14] text-white/75 transition cursor-pointer"
+                  >
+                    {delta > 0 ? `+${delta}s` : `${delta}s`}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Paste Mode vs Line-by-Line Studio */}
       {showBulk ? (
         <div className="space-y-2">
-          <p className="text-[10px] text-white/20">每行格式：秒数 + 空格 + 歌词，粘贴后自动识别</p>
+          <p className="text-[11px] text-white/40">
+            支持粘贴标准 <code className="text-white/70">[01:23.45] 歌词</code>、旧格式 <code className="text-white/70">36 歌词</code>，或直接粘贴**纯文本歌词**后点上方「AI 自动对齐」。双语请用 <code className="text-white/70">原文 / 译文</code>。
+          </p>
           <textarea
             value={bulkText}
-            onChange={(e) => handleBulkTextChange(e.target.value)}
-            placeholder={"36 七点半的闹钟，又一次准时嘶吼\n41 打卡机的绿灯，吞噬了昨夜的自由"}
-            rows={12}
-            className="w-full px-3 py-2 bg-white/[0.04] border border-white/[0.08] rounded-xl
-                       text-white/70 text-xs placeholder:text-white/10
-                       focus:outline-none focus:border-cyan-400/40 transition-colors resize-y font-mono"
+            onChange={(e) => setBulkText(e.target.value)}
+            placeholder={"雨ニモマケズ 風ニモマケズ / 不畏风雨 也不畏风\n雪ニモ夏ノ暑サニモマケヌ / 亦不畏冬雪与夏日的酷暑"}
+            rows={10}
+            className="w-full px-3.5 py-2.5 bg-white/[0.04] border border-white/[0.1] rounded-xl text-white/85 text-xs placeholder:text-white/20 focus:outline-none focus:border-white/30 transition resize-y font-mono-num leading-relaxed"
           />
           <div className="flex gap-2">
             <button
               type="button"
               onClick={handleBulkImport}
               disabled={!bulkText.trim()}
-              className="flex-1 py-2 rounded-lg bg-cyan-500/15 border border-cyan-400/25
-                         text-cyan-300 text-xs font-medium hover:bg-cyan-500/25
-                         disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
+              className="flex-1 py-2 rounded-xl bg-white/12 hover:bg-white/20 border border-white/15 text-white text-xs font-medium disabled:opacity-25 transition cursor-pointer"
             >
-              导入 {bulkLineCount} 行
+              解析并填入列表
             </button>
             <button
               type="button"
-              onClick={handleSwitchToSingle}
-              className="flex-1 py-2 rounded-lg bg-white/[0.04] border border-white/[0.08]
-                         text-white/30 text-xs hover:bg-white/[0.08] transition-colors"
+              onClick={() => { setShowBulk(false); setBulkText("") }}
+              className="px-4 py-2 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white/45 text-xs hover:text-white/80 transition cursor-pointer"
             >
               取消
             </button>
@@ -120,53 +368,68 @@ export default function LyricEditor({ lyrics, onChange }) {
       ) : (
         <>
           <div className="space-y-1.5 max-h-80 overflow-y-auto pr-1 lyrics-scroll">
-            {lyrics.map((line, i) => (
-              <div key={i} className="flex items-center gap-2 group">
-                <span className="text-[10px] text-white/15 w-4 text-right shrink-0">{i + 1}</span>
-                <input
-                  type="number"
-                  value={line.time}
-                  onChange={(e) => updateLine(i, "time", e.target.value)}
-                  placeholder="秒"
-                  step="0.1"
-                  min="0"
-                  className="w-14 px-2 py-1.5 bg-white/[0.04] border border-white/[0.08] rounded-lg
-                             text-white/60 text-xs placeholder:text-white/10
-                             focus:outline-none focus:border-purple-400/30 transition-colors shrink-0"
-                />
-                <input
-                  type="text"
-                  value={line.text}
-                  onChange={(e) => updateLine(i, "text", e.target.value)}
-                  placeholder="歌词文本"
-                  className="flex-1 px-3 py-1.5 bg-white/[0.04] border border-white/[0.08] rounded-lg
-                             text-white/70 text-xs placeholder:text-white/10
-                             focus:outline-none focus:border-purple-400/30 transition-colors"
-                />
-                <button
-                  onClick={() => removeLine(i)}
-                  className="shrink-0 text-white/10 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+            {lyrics.map((line, i) => {
+              const isTapTarget = tapMode && i === tapCursor
+              return (
+                <div
+                  key={i}
+                  className={`flex items-center gap-2 group rounded-lg px-1.5 py-1 transition ${
+                    isTapTarget ? "bg-amber-400/15 ring-1 ring-amber-400/40" : ""
+                  }`}
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                </button>
-              </div>
-            ))}
+                  <span className="font-mono-num text-[10px] text-white/25 w-5 text-right shrink-0">
+                    {i + 1}
+                  </span>
+                  <input
+                    type="number"
+                    value={line.time}
+                    onChange={(e) => updateLine(i, "time", e.target.value)}
+                    placeholder="秒"
+                    step="0.1"
+                    min="0"
+                    className="w-16 px-2 py-1.5 bg-white/[0.05] border border-white/[0.09] rounded-lg text-white/80 font-mono-num text-xs focus:outline-none focus:border-white/30 shrink-0"
+                  />
+                  <input
+                    type="text"
+                    value={line.text}
+                    onChange={(e) => updateLine(i, "text", e.target.value)}
+                    placeholder="歌词文本（双语用 / 分隔）"
+                    className="flex-1 px-3 py-1.5 bg-white/[0.05] border border-white/[0.09] rounded-lg text-white/85 text-xs placeholder:text-white/20 focus:outline-none focus:border-white/30"
+                  />
+                  {previewAudioUrl && (
+                    <button
+                      type="button"
+                      onClick={() => stampLineAtCurrent(i)}
+                      className="shrink-0 px-2 py-1 rounded bg-white/[0.06] hover:bg-white/15 font-mono-num text-[10px] text-white/60 hover:text-white transition cursor-pointer"
+                      title={`设为当前试听时间 (${fmt(curTime)})`}
+                    >
+                      打点
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => removeLine(i)}
+                    className="shrink-0 text-white/20 hover:text-rose-400 transition p-1 cursor-pointer"
+                    title="删除此行"
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                  </button>
+                </div>
+              )
+            })}
           </div>
 
           <button
             type="button"
             onClick={addLine}
-            className="w-full py-2 rounded-lg border border-dashed border-white/[0.10]
-                       text-white/25 text-xs hover:border-white/[0.20] hover:text-white/40
-                       transition-colors flex items-center justify-center gap-1"
+            className="w-full py-2 rounded-xl border border-dashed border-white/[0.12] text-white/40 text-xs hover:border-white/30 hover:text-white/75 transition flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
             </svg>
-            添加行
+            添加歌词行 {isPlaying ? `（当前 ${fmt(curTime)}）` : ""}
           </button>
         </>
       )}

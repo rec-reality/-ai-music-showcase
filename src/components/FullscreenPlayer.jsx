@@ -1,333 +1,692 @@
 import { useState, useRef, useEffect, useMemo } from "react"
 import { usePlayer } from "../context/PlayerContext"
+import SongArtwork from "../artworks/covers"
+import WaveformScrubber from "./WaveformScrubber"
 import CommentSection from "./CommentSection"
+import { getSongTheme, getSongPeaks, splitBilingualLyric } from "../artworks/themes"
 
-function fmt(s) { const m=Math.floor(Math.max(0,s)/60); return `${m}:${(Math.floor(Math.max(0,s))%60).toString().padStart(2,"0")}` }
+function fmt(sec) {
+  const s = Math.max(0, Math.floor(sec || 0))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
+}
 
-const songGradients = {
-  "白昼将尽":       ["#c0392b","#a02828","#8b1a1a","#5c1010"],
-  "葬花吟":         ["#7b2d8b","#5c2068","#4a154b","#2d1b3d"],
-  "裂痕之舞":       ["#155e6d","#0f4a5a","#0d3b4f","#0a2a38"],
-  "西西弗斯幸福":   ["#1a1a3e","#152040","#0f0f23","#0d1b2d"],
-  "时之圆":         ["#2d2d6b","#252560","#1a1a3e","#1a2a4a"],
-  "不畏风雨":       ["#1a4a2a","#153d20","#0d2818","#0f3018"],
-  "莎莉花园":       ["#5c3a1a","#4a2a10","#3d2010","#2a1808"],
-  "二十亿光年的孤独": ["#151d50","#121848","#0a1030","#0d1440"],
-  "我想成为这样的人": ["#3d3818","#2d2510","#2a200c","#1a1808"],
-  "破阵乐":         ["#5c1010","#4a0808","#3d0a0a","#1a0505"],
-}
-const songGlows = {
-  "白昼将尽":"#e05030","葬花吟":"#c97bdb","裂痕之舞":"#30b8c0","西西弗斯幸福":"#00e5ff",
-  "时之圆":"#7b8cff","不畏风雨":"#40c060","莎莉花园":"#e0a030","二十亿光年的孤独":"#4080ff",
-  "我想成为这样的人":"#e0c040","破阵乐":"#e84020",
-}
-const HUE2 = [0,15,30,45,60,120,180,210,240,270,300,330]
-function autoGlow(title) {
-  let h = 0; for (let i=0;i<title.length;i++) h = ((h<<5)-h+title.charCodeAt(i))|0; h = Math.abs(h)
-  const hue = HUE2[h%HUE2.length]; return `hsl(${hue},70%,55%)`
-}
-function autoGrad(title) {
-  let h = 0; for (let i=0;i<title.length;i++) h = ((h<<5)-h+title.charCodeAt(i))|0; h = Math.abs(h)
-  const hue = HUE2[h%HUE2.length], sat = 45+(h%35), l = 22+(h%10)
-  return [`hsl(${hue},${sat}%,${l}%)`,`hsl(${(hue+25)%360},${sat-8}%,${l-5}%)`,`hsl(${(hue+15)%360},${sat-14}%,${l-10}%)`,`hsl(${hue},${sat-18}%,${l-15}%)`]
-}
+const MODES = [
+  { key: "REPEAT_ALL", icon: "↻", label: "列表循环" },
+  { key: "REPEAT_ONE", icon: "1", label: "单曲循环" },
+  { key: "SHUFFLE",    icon: "⇋", label: "随机播放" },
+  { key: "NORMAL",     icon: "→", label: "顺序播放" },
+]
+
+const FINISHES = [
+  { key: "cream",    title: "复古奶白磨砂", bg: "#efeae0", border: "rgba(0,0,0,0.12)" },
+  { key: "silver",   title: "阳极氧化银铝", bg: "#c9cdd4", border: "rgba(255,255,255,0.2)" },
+  { key: "obsidian", title: "哑光黑胶碳灰", bg: "#1e1f24", border: "rgba(255,255,255,0.3)" },
+]
 
 export default function FullscreenPlayer() {
-  const { currentSong, isPlaying, currentTime, duration, volume,
-    isFullscreen, togglePlay, next, prev, seek, changeVolume, closeFullscreen, toggleLike, audioRef } = usePlayer()
-  const [viewTab, setViewTab] = useState("lyrics")
-  const [smoothLyricIdx, setSmoothLyricIdx] = useState(-1)
-  const lyricsOuterRef = useRef(null)
-  const lyricsInnerRef = useRef(null)
+  const {
+    currentSong, currentIndex, songs, isPlaying, currentTime, duration,
+    volume, muted, isFullscreen, playMode, setPlayMode,
+    walkmanFinish, setWalkmanFinish,
+    togglePlay, next, prev, seek, changeVolume, toggleMute,
+    closeFullscreen, toggleLike, addComment,
+  } = usePlayer()
+
+  const [tabSelection, setTabSelection] = useState({ songId: null, tab: null }) // "lyrics" | "notes" | "comments"
+  const [mobileMode, setMobileMode] = useState("walkman") // "walkman" | "panel"
+  const lyricsScrollRef = useRef(null)
+  const userScrollingUntilRef = useRef(0)
+  const lastScrolledIdxRef = useRef(-1)
+
+  // Inertial reel physics refs (60fps without React re-renders)
+  const leftReelRef = useRef(null)
+  const rightReelRef = useRef(null)
+  const reelAngleRef = useRef(0)
+  const reelSpeedRef = useRef(0)
+  const isPlayingRef = useRef(isPlaying)
+  const progressRef = useRef(0)
+
+  const progress = duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0
+  useEffect(() => { isPlayingRef.current = isPlaying }, [isPlaying])
+  useEffect(() => { progressRef.current = progress }, [progress])
 
   const lyrics = useMemo(() => {
     const raw = currentSong?.lyrics
     if (typeof raw === "string") {
-      const lines = raw.split("\n").filter(l=>l.trim())
-      const dur = currentSong?.duration||240
-      const gap = dur/(lines.length+1)
-      return lines.map((t,i)=>({time:gap*(i+1),text:t}))
+      const lines = raw.split("\n").filter((l) => l.trim())
+      const dur = currentSong?.duration || 240
+      const gap = dur / (lines.length + 1)
+      return lines.map((t, i) => ({ time: gap * (i + 1), text: t }))
     }
-    return Array.isArray(raw)?raw:[]
-  },[currentSong?.lyrics,currentSong?.duration])
+    return Array.isArray(raw) ? raw : []
+  }, [currentSong?.lyrics, currentSong?.duration])
 
-  // 切歌时重置滚动位置
+  const theme = useMemo(() => getSongTheme(currentSong), [currentSong])
+  const peaks = useMemo(() => getSongPeaks(currentSong, 84), [currentSong])
+
+  const rightTab =
+    tabSelection.songId === currentSong?.id && tabSelection.tab
+      ? tabSelection.tab
+      : lyrics.length > 0
+        ? "lyrics"
+        : "notes"
+
+  const setRightTab = (tab) => setTabSelection({ songId: currentSong?.id ?? null, tab })
+
   useEffect(() => {
-    const inner = lyricsInnerRef.current
-    if (inner) {
-      inner.style.transform = 'translateY(0px)'
-    }
-    setSmoothLyricIdx(-1)
+    lastScrolledIdxRef.current = -1
   }, [currentSong?.id])
 
-  // 歌词滚动核心逻辑（用 ref 存，方便 isPlaying 触发时调用）
-  const scrollRef = useRef(null)
-
-  // 歌词滚动 — setInterval 轮询 + timeupdate 事件双驱动
-  useEffect(() => {
-    if (!lyrics.length) return
-    const audio = audioRef?.current
-    if (!audio) return
-
-    let lastIdx = -2
-    let interval = 0
-
-    const tick = () => {
-      const outer = lyricsOuterRef.current
-      const inner = lyricsInnerRef.current
-      if (!outer || !inner) return
-      if (audio.paused) return
-
-      const h = outer.clientHeight
-      if (!h || h < 20) return
-      const c0 = inner.querySelector('[data-d="0"]')
-      const c1 = inner.querySelector('[data-d="1"]')
-      if (!c0 || !c1) return
-      const unit = c1.offsetTop - c0.offsetTop
-      if (unit <= 0) return
-
-      let idx = -1
-      for (let i = lyrics.length - 1; i >= 0; i--) {
-        if (audio.currentTime >= lyrics[i].time) { idx = i; break }
-      }
-      if (idx >= 0 && idx !== lastIdx) {
-        lastIdx = idx
-        const offset = h * 0.35 - idx * unit
-        inner.style.transform = 'translateY(' + offset + 'px)'
-        setSmoothLyricIdx(idx)
-      }
+  // Active lyric index
+  const activeLyricIdx = useMemo(() => {
+    if (!lyrics.length) return -1
+    let idx = 0
+    for (let i = 0; i < lyrics.length; i++) {
+      if (currentTime >= lyrics[i].time) idx = i
     }
+    return idx
+  }, [lyrics, currentTime])
 
-    scrollRef.current = tick
-
-    const onTimeUpdate = () => tick()
-    audio.addEventListener('timeupdate', onTimeUpdate)
-    interval = setInterval(tick, 250)
-    // 立即尝试一次（此时音频可能还没开始播，tick 内 audio.paused 会拦掉）
-    tick()
-
-    return () => {
-      audio.removeEventListener('timeupdate', onTimeUpdate)
-      clearInterval(interval)
-      scrollRef.current = null
-    }
-  }, [currentSong?.id, lyrics, audioRef])
-
-  // 音频开始播放时强制触发滚动（解决初次打开时 play() 异步未完成、tick 被 paused 拦截）
+  // Smooth auto-scroll active lyric to golden 36% focal line (with 3s user-scroll override)
   useEffect(() => {
-    if (!isPlaying || !scrollRef.current) return
-    // rAF 确保 DOM 布局完成后再读取 clientHeight（手机端 flex 布局可能滞后）
-    const raf = requestAnimationFrame(() => {
-      if (scrollRef.current) scrollRef.current()
+    if (!isFullscreen || rightTab !== "lyrics" || activeLyricIdx < 0) return
+    if (Date.now() < userScrollingUntilRef.current) return
+    const container = lyricsScrollRef.current
+    if (!container) return
+    const target = container.querySelector(`[data-lidx="${activeLyricIdx}"]`)
+    if (!target) return
+
+    const immediate = lastScrolledIdxRef.current === -1
+    lastScrolledIdxRef.current = activeLyricIdx
+    const scrollTop = target.offsetTop - container.clientHeight * 0.36
+    container.scrollTo({
+      top: Math.max(0, scrollTop),
+      behavior: immediate ? "auto" : "smooth",
     })
-    return () => cancelAnimationFrame(raf)
-  }, [isPlaying])
+  }, [activeLyricIdx, isFullscreen, rightTab, mobileMode, currentSong?.id])
 
-  if(!isFullscreen||!currentSong)return null
+  // 60fps inertial cassette reel rotation
+  useEffect(() => {
+    if (!isFullscreen) return
+    let rafId = 0
+    let lastTs = performance.now()
 
-  const progress=duration>0?(currentTime/duration)*100:0
-  const grad=songGradients[currentSong?.title]||autoGrad(currentSong?.title||"")
-  const glow=songGlows[currentSong?.title]||autoGlow(currentSong?.title||"")
+    const tick = (now) => {
+      const dt = Math.min(0.1, (now - lastTs) / 1000)
+      lastTs = now
+      const targetSpeed = isPlayingRef.current ? 82 : 0
+      reelSpeedRef.current += (targetSpeed - reelSpeedRef.current) * Math.min(1, dt * 6)
+
+      if (reelSpeedRef.current > 0.15) {
+        reelAngleRef.current = (reelAngleRef.current + reelSpeedRef.current * dt) % 360
+        const p = progressRef.current
+        const leftAng = reelAngleRef.current * (0.9 + p * 0.35)
+        const rightAng = reelAngleRef.current * (1.25 - p * 0.35)
+        leftReelRef.current?.setAttribute("transform", `translate(62,37) rotate(${leftAng.toFixed(1)})`)
+        rightReelRef.current?.setAttribute("transform", `translate(158,37) rotate(${rightAng.toFixed(1)})`)
+      }
+      rafId = requestAnimationFrame(tick)
+    }
+
+    rafId = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(rafId)
+  }, [isFullscreen])
+
+  if (!isFullscreen || !currentSong) return null
+
+  const leftTapeR = +(29 - progress * 12.5).toFixed(2)
+  const rightTapeR = +(16.5 + progress * 12.5).toFixed(2)
+  const tapeCounter = String(Math.floor(currentTime * 1.6)).padStart(3, "0")
+
+  const modeIdx = MODES.findIndex((m) => m.key === playMode)
+  const mode = MODES[modeIdx >= 0 ? modeIdx : 0]
+  const cycleMode = () => setPlayMode(MODES[(modeIdx + 1) % MODES.length].key)
+
+  const currentLyricObj = activeLyricIdx >= 0 ? lyrics[activeLyricIdx] : null
+  const currentSplit = currentLyricObj ? splitBilingualLyric(currentLyricObj.text) : null
+
+  const selectTab = (tab) => {
+    setRightTab(tab)
+    setMobileMode("panel")
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col"
-      style={{ background:`linear-gradient(160deg, ${grad[0]} 0%, ${grad[1]} 35%, ${grad[2]} 65%, ${grad[3]} 100%)` }}>
-
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute top-[-15%] left-[-10%] w-[65%] h-[65%] rounded-full"
-          style={{ background:`radial-gradient(circle, ${glow}30 0%, transparent 60%)`, filter:"blur(70px)" }} />
-        <div className="absolute bottom-[-10%] right-[-5%] w-[55%] h-[55%] rounded-full"
-          style={{ background:`radial-gradient(circle, ${glow}25 0%, transparent 55%)`, filter:"blur(60px)" }} />
+    <div className="fixed inset-0 z-50 h-[100dvh] flex flex-col bg-[#08090b] overflow-hidden animate-[fadeIn_0.28s_ease-out]">
+      {/* Dynamic Cover-Extracted Flowing Mesh Ambient Background */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div
+          className="absolute inset-0 transition-colors duration-1000"
+          style={{ background: theme.ambientBg }}
+        />
+        <div
+          className="orb-a absolute -top-24 -left-20 w-[560px] h-[560px] rounded-full blur-[150px] opacity-55 transition-colors duration-1000"
+          style={{ background: theme.orb1 }}
+        />
+        <div
+          className="orb-b absolute -bottom-32 right-0 w-[600px] h-[600px] rounded-full blur-[160px] opacity-45 transition-colors duration-1000"
+          style={{ background: theme.orb2 }}
+        />
+        <div
+          className="absolute top-1/2 left-[28%] -translate-x-1/2 -translate-y-1/2 w-[380px] h-[380px] rounded-full blur-[130px] transition-opacity duration-700"
+          style={{ background: theme.accent, opacity: isPlaying ? 0.28 : 0.14 }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/15 to-black/35" />
       </div>
 
-      <button onClick={closeFullscreen}
-        className="absolute top-5 left-5 z-20 w-9 h-9 rounded-full flex items-center justify-center
-                   transition-all hover:scale-105"
-        style={{ background:"rgba(255,255,255,0.12)", backdropFilter:"blur(20px)", border:"1px solid rgba(255,255,255,0.10)" }}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2" strokeLinecap="round"><polyline points="15,18 9,12 15,6"/></svg>
-      </button>
+      {/* Stage Top Bar */}
+      <div className="relative z-20 px-4 sm:px-10 pt-[max(1rem,env(safe-area-inset-top))] pb-2 flex items-center justify-between gap-2.5 shrink-0">
+        <button
+          onClick={closeFullscreen}
+          className="group flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] sm:text-xs text-white/85 transition cursor-pointer"
+        >
+          <svg className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M19 12H5M12 19l-7-7 7-7" />
+          </svg>
+          <span className="tracking-widest uppercase font-mono-num">GALLERY</span>
+        </button>
 
-      <div className="relative z-10 flex-1 flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-14 px-6 pt-4 pb-2 overflow-hidden min-h-0">
+        <div className="hidden md:flex items-center gap-3 font-mono-num text-[11px] tracking-[0.2em] text-white/50">
+          <span>TRACK {String(currentIndex + 1).padStart(2, "0")} / {String(songs.length).padStart(2, "0")}</span>
+          <span>·</span>
+          <span>{currentSong.genre}</span>
+        </div>
 
-        {/* Sony Walkman */}
-        <div className="relative shrink-0 flex items-center justify-center
-                        w-[240px] h-[340px] sm:w-[280px] sm:h-[400px] lg:w-[360px] lg:h-[480px]">
+        <div className="flex items-center gap-2">
+          {/* Walkman 3-Finish Chassis Switcher (Default: Cream) */}
+          <div
+            className="flex items-center gap-1 p-1 rounded-full bg-black/30 border border-white/10 backdrop-blur-md"
+            title="切换 Walkman 机身材质"
+          >
+            {FINISHES.map((f) => {
+              const selected = walkmanFinish === f.key
+              return (
+                <button
+                  key={f.key}
+                  onClick={() => setWalkmanFinish(f.key)}
+                  title={f.title}
+                  aria-label={f.title}
+                  className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full transition cursor-pointer ${
+                    selected ? "ring-2 ring-white/90 scale-105" : "opacity-65 hover:opacity-100"
+                  }`}
+                  style={{ background: f.bg, border: `1px solid ${f.border}` }}
+                />
+              )
+            })}
+          </div>
 
-          <div className="relative w-full h-full rounded-[32px] overflow-hidden"
-            style={{
-              background:`linear-gradient(170deg, #fafaf8 0%, #f2f0ec 15%, #eae8e2 35%, #f5f3ef 55%, #edebe5 75%, #e6e4dc 100%)`,
-              boxShadow:`0 24px 60px rgba(0,0,0,0.18), 0 6px 20px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04), inset 0 1px 0 rgba(255,255,255,0.8), inset 0 -2px 4px rgba(0,0,0,0.04)`,
-              border:"1.5px solid rgba(0,0,0,0.06)",
-            }}>
+          {/* Right Panel Tabs (Also switches mobile stage/panel) */}
+          <div className="flex items-center p-0.5 rounded-full bg-black/30 border border-white/10 backdrop-blur-md text-[10px] sm:text-[11px] font-mono-num">
+            <button
+              onClick={() => setMobileMode("walkman")}
+              className={`lg:hidden px-2.5 py-1 rounded-full transition cursor-pointer ${
+                mobileMode === "walkman" ? "bg-white/18 text-white" : "text-white/50"
+              }`}
+            >
+              TAPE
+            </button>
+            <button
+              onClick={() => selectTab("lyrics")}
+              className={`px-2.5 sm:px-3 py-1 rounded-full transition cursor-pointer ${
+                rightTab === "lyrics" && (mobileMode === "panel" || true)
+                  ? (mobileMode === "walkman" ? "lg:bg-white/15 lg:text-white text-white/55" : "bg-white/15 text-white")
+                  : "text-white/50 hover:text-white/85"
+              }`}
+            >
+              歌词
+            </button>
+            <button
+              onClick={() => selectTab("notes")}
+              className={`px-2.5 sm:px-3 py-1 rounded-full transition cursor-pointer ${
+                rightTab === "notes"
+                  ? (mobileMode === "walkman" ? "lg:bg-white/15 lg:text-white text-white/55" : "bg-white/15 text-white")
+                  : "text-white/50 hover:text-white/85"
+              }`}
+            >
+              内页
+            </button>
+            <button
+              onClick={() => selectTab("comments")}
+              className={`px-2.5 sm:px-3 py-1 rounded-full transition cursor-pointer ${
+                rightTab === "comments"
+                  ? (mobileMode === "walkman" ? "lg:bg-white/15 lg:text-white text-white/55" : "bg-white/15 text-white")
+                  : "text-white/50 hover:text-white/85"
+              }`}
+            >
+              评论{currentSong.comments?.length > 0 ? `(${currentSong.comments.length})` : ""}
+            </button>
+          </div>
+        </div>
+      </div>
 
-            <div className="absolute top-0 left-0 right-0 h-[10%] flex items-end justify-between px-5 pb-1.5"
-              style={{borderBottom:"1px solid rgba(0,0,0,0.04)"}}>
-              <span className="text-[13px] sm:text-[15px] font-black tracking-tight italic"
-                style={{color:"#2a2a2a",fontFamily:"'Syne','Instrument Sans',sans-serif",letterSpacing:"-0.02em"}}>WALKMAN</span>
-              <span className="text-[7px] font-semibold tracking-[0.25em] uppercase"
-                style={{color:"rgba(0,0,0,0.25)"}}>STEREO · AUTO REVERSE</span>
+      {/* Main Content Split (Desktop: 2-Column Split | Mobile: Focused Tape Stage OR Fullscreen Lyrics/Panel) */}
+      <div className="relative z-20 flex-1 min-h-0 max-w-6xl w-full mx-auto px-5 sm:px-10 py-2 sm:py-4 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-center">
+
+        {/* LEFT COLUMN: TACTILE INDUSTRIAL WALKMAN TPS-AI */}
+        <div
+          className={`lg:col-span-5 flex-col items-center justify-center ${
+            mobileMode === "walkman" ? "flex" : "hidden lg:flex"
+          }`}
+        >
+          <div className={`walkman-shell finish-${walkmanFinish} w-[288px] sm:w-[330px] p-4 sm:p-5 select-none`}>
+            {/* Corner screw details */}
+            <span className="absolute top-3 left-3 w-1.5 h-1.5 rounded-full bg-black/15" />
+            <span className="absolute top-3 right-3 w-1.5 h-1.5 rounded-full bg-black/15" />
+            <span className="absolute bottom-3 left-3 w-1.5 h-1.5 rounded-full bg-black/15" />
+            <span className="absolute bottom-3 right-3 w-1.5 h-1.5 rounded-full bg-black/15" />
+
+            {/* Top Silkscreen Header */}
+            <div className="flex items-center justify-between px-1 mb-3">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-black italic tracking-[0.14em] opacity-90" style={{ fontFamily: "var(--font-display)" }}>
+                  WALKMAN
+                </span>
+                <span className="font-mono-num text-[9px] tracking-[0.14em] opacity-45 uppercase">TPS-AI</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span
+                  className="w-1.5 h-1.5 rounded-full transition-all duration-300"
+                  style={{
+                    background: isPlaying ? theme.accent : "#888",
+                    boxShadow: isPlaying ? `0 0 10px ${theme.accent}` : "none",
+                  }}
+                />
+                <span className="font-mono-num text-[9px] tracking-[0.16em] opacity-55">
+                  {isPlaying ? "PLAYING" : "PAUSED"}
+                </span>
+              </div>
             </div>
 
-            {/* 磁带仓 */}
-            <div className="absolute top-[12%] left-[6%] right-[6%] h-[50%] rounded-[14px] overflow-hidden"
-              style={{background:"#c8dae8",border:"3px solid rgba(0,0,0,0.10)",boxShadow:"inset 0 4px 16px rgba(0,0,0,0.12), 0 2px 0 rgba(255,255,255,0.5)"}}>
+            {/* Recessed Acrylic Cassette Window */}
+            <div className="cassette-window aspect-[1.24/1] w-full bg-[#151518] p-2.5 flex items-center justify-center">
+              <div className="glass-sheen" />
 
-              <div className="absolute inset-[2%] rounded-[5px]"
-                style={{background:"#f0d878",boxShadow:"inset 0 1px 0 rgba(255,255,255,0.6), 0 1px 3px rgba(0,0,0,0.08)"}}>
-
-                <div className="absolute top-[3%] left-[5%] right-[5%] h-[38%] rounded-[3px] flex flex-col items-center justify-center"
-                  style={{background:"rgba(255,255,255,0.55)",border:"1px solid rgba(0,0,0,0.06)",boxShadow:"inset 0 1px 0 rgba(255,255,255,0.5)"}}>
-                  <span className="text-[7px] sm:text-[8px] font-bold text-center leading-tight px-3"
-                    style={{color:"#3a2a10",fontFamily:"'Syne','Instrument Sans',sans-serif"}}>{currentSong.title}</span>
-                  <span className="text-[5px] mt-0.5 font-medium uppercase tracking-[0.1em]"
-                    style={{color:"rgba(0,0,0,0.4)"}}>AI MUSIC · STEREO</span>
-                </div>
-
-                {/* 左转轮 */}
-                <div className="absolute top-[50%] -translate-y-1/2 flex items-center justify-center"
-                  style={{left:"16%",width:"25%",aspectRatio:"1"}}>
-                  <div className="w-full h-full rounded-full flex items-center justify-center"
-                    style={{background:"rgba(180,190,200,0.20)",border:"2px solid rgba(0,0,0,0.12)",boxShadow:"inset 0 0 6px rgba(0,0,0,0.08)"}}>
-                    <div className="w-[78%] h-[78%] rounded-full flex items-center justify-center"
-                      style={{background:"#dce2e6",animation:"vinylSpin 1.3s linear infinite",animationPlayState:isPlaying?"running":"paused"}}>
-                      <div className="w-[85%] h-[85%] rounded-full" style={{background:"#ddd6c8",border:"1px solid rgba(0,0,0,0.06)"}}/>
-                      {[0,1,2,3,4,5].map(i=>(<div key={i} className="absolute w-0.5 bg-black/8 rounded-full" style={{height:"50%",transform:`rotate(${i*60}deg)`}}/>))}
-                      <div className="absolute w-[22%] h-[22%] rounded-full flex items-center justify-center" style={{background:"#d0c8b8",border:"0.5px solid rgba(0,0,0,0.1)"}}>
-                        <div className="w-[35%] h-[35%] rounded-full" style={{background:"rgba(0,0,0,0.2)"}}/>
-                      </div>
+              <div
+                key={currentSong.id}
+                className="tape-inserting relative w-full h-full rounded-[10px] p-2.5 flex flex-col justify-between shadow-lg transition-colors duration-500"
+                style={{ background: theme.tapeColor }}
+              >
+                {/* Cassette Label Strip */}
+                <div className="bg-[#faf8f2]/92 rounded-[5px] px-2.5 py-1.5 flex items-center justify-between shadow-sm">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono-num text-[9px] font-bold px-1 rounded bg-black/85 text-white leading-tight">
+                        A
+                      </span>
+                      <span className="text-[11px] font-semibold text-neutral-900 truncate">
+                        {currentSong.title}
+                      </span>
+                    </div>
+                    <div className="font-mono-num text-[8px] tracking-wider text-neutral-500 truncate mt-0.5">
+                      {currentSong.artist} · 60 MIN
                     </div>
                   </div>
-                </div>
-
-                {/* 右转轮 */}
-                <div className="absolute top-[50%] -translate-y-1/2 flex items-center justify-center"
-                  style={{right:"16%",width:"25%",aspectRatio:"1"}}>
-                  <div className="w-full h-full rounded-full flex items-center justify-center"
-                    style={{background:"rgba(180,190,200,0.20)",border:"2px solid rgba(0,0,0,0.12)",boxShadow:"inset 0 0 6px rgba(0,0,0,0.08)"}}>
-                    <div className="w-[78%] h-[78%] rounded-full flex items-center justify-center"
-                      style={{background:"#dce2e6",animation:"vinylSpin 1.5s linear infinite",animationPlayState:isPlaying?"running":"paused"}}>
-                      <div className="w-[85%] h-[85%] rounded-full" style={{background:"#ddd6c8",border:"1px solid rgba(0,0,0,0.06)"}}/>
-                      {[0,1,2,3,4,5].map(i=>(<div key={i} className="absolute w-0.5 bg-black/8 rounded-full" style={{height:"50%",transform:`rotate(${i*60}deg)`}}/>))}
-                      <div className="absolute w-[22%] h-[22%] rounded-full flex items-center justify-center" style={{background:"#d0c8b8",border:"0.5px solid rgba(0,0,0,0.1)"}}>
-                        <div className="w-[35%] h-[35%] rounded-full" style={{background:"rgba(0,0,0,0.2)"}}/>
-                      </div>
-                    </div>
+                  <div className="w-6 h-6 rounded-[4px] overflow-hidden border border-black/15 shrink-0 ml-2">
+                    <SongArtwork song={currentSong} index={currentIndex} />
                   </div>
                 </div>
 
-                <div className="absolute bottom-[8%] left-[34%] right-[34%]">
-                  <div className="w-full h-[12px] rounded-[2px] flex items-center justify-center"
-                    style={{background:"#1a1208",border:"0.5px solid rgba(0,0,0,0.2)"}}>
-                    <div className="w-[25%] h-[35%] rounded-[1px]" style={{background:"#c8a850",border:"0.5px solid rgba(0,0,0,0.15)"}}/>
-                  </div>
+                {/* Transparent Magnetic Tape Window (Dynamic Tape Pack Radii!) */}
+                <div className="relative mx-auto w-[86%] h-[64px] sm:h-[68px] rounded-[8px] bg-[#1a191b] border border-black/40 shadow-inner flex items-center justify-center overflow-hidden">
+                  <svg viewBox="0 0 220 74" className="w-full h-full">
+                    <line x1="22" y1="62" x2="198" y2="62" stroke="#3b2820" strokeWidth="2.5" opacity="0.85" />
+                    <circle cx="62" cy="37" r={leftTapeR} fill="#2c1d17" stroke="#452f25" strokeWidth="1" />
+                    <circle cx="158" cy="37" r={rightTapeR} fill="#2c1d17" stroke="#452f25" strokeWidth="1" />
+
+                    {/* Left Rotating Hub */}
+                    <g ref={leftReelRef} transform="translate(62,37)">
+                      <circle r="13.5" fill="#eceae4" stroke="#888" strokeWidth="1" />
+                      <circle r="5.5" fill="#18181b" />
+                      <g fill="#18181b">
+                        <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" />
+                        <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" />
+                        <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" transform="rotate(60)" />
+                        <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" transform="rotate(60)" />
+                        <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" transform="rotate(120)" />
+                        <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" transform="rotate(120)" />
+                      </g>
+                    </g>
+
+                    {/* Right Rotating Hub */}
+                    <g ref={rightReelRef} transform="translate(158,37)">
+                      <circle r="13.5" fill="#eceae4" stroke="#888" strokeWidth="1" />
+                      <circle r="5.5" fill="#18181b" />
+                      <g fill="#18181b">
+                        <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" />
+                        <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" />
+                        <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" transform="rotate(60)" />
+                        <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" transform="rotate(60)" />
+                        <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" transform="rotate(120)" />
+                        <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" transform="rotate(120)" />
+                      </g>
+                    </g>
+
+                    <line x1="98" y1="37" x2="122" y2="37" stroke="rgba(255,255,255,0.18)" strokeWidth="1" strokeDasharray="2 3" />
+                    <text x="110" y="30" textAnchor="middle" fill="rgba(255,255,255,0.55)" fontSize="7.5" fontFamily="ui-monospace, monospace">
+                      {tapeCounter}
+                    </text>
+                  </svg>
+                </div>
+
+                {/* Cassette Bottom Bridge */}
+                <div className="mx-auto w-[62%] h-3.5 rounded-t-[4px] bg-black/75 flex items-center justify-around px-4">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white/30" />
+                  <span className="w-6 h-1 rounded-full bg-white/25" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-white/30" />
                 </div>
               </div>
-
-              <div className="absolute top-0 left-0 w-[35%] h-[35%] pointer-events-none"
-                style={{background:"linear-gradient(135deg, rgba(255,255,255,0.35) 0%, transparent 100%)",borderRadius:"14px 0 100% 0"}}/>
             </div>
 
-            <div className="absolute top-[65%] left-[8%] right-[8%] text-center">
-              <p className="text-[14px] sm:text-[16px] font-bold leading-tight"
-                style={{color:"#2a2a2a",fontFamily:"-apple-system,'SF Pro Display','PingFang SC',sans-serif"}}>{currentSong.title}</p>
-              <p className="text-[10px] sm:text-[11px] mt-1" style={{color:"rgba(0,0,0,0.4)"}}>{currentSong.artist}</p>
+            {/* Engraved Track Plaque */}
+            <div className="mt-3.5 text-center px-2">
+              <h2 className="text-base sm:text-lg font-semibold tracking-tight truncate">
+                {currentSong.title}
+              </h2>
+              <p className="font-mono-num text-[10px] tracking-[0.16em] uppercase opacity-50 mt-0.5 truncate">
+                {currentSong.artist} · {currentSong.genre}
+              </p>
             </div>
 
-            <div className="absolute bottom-[6%] left-[10%] right-[10%] h-[13%] flex items-center justify-center gap-5 sm:gap-6"
-              style={{borderTop:"1px solid rgba(0,0,0,0.05)"}}>
-              <button onClick={(e)=>{e.stopPropagation();prev()}}
-                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all hover:scale-110 active:scale-95"
-                style={{background:"#e8e4dc",border:"1.5px solid rgba(0,0,0,0.1)",boxShadow:"0 2px 4px rgba(0,0,0,0.06)"}}>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="rgba(0,0,0,0.4)"><polygon points="6,12 18,2 18,22"/><rect x="2" y="4" width="4" height="16"/></svg>
+            {/* SINGLE UNIFIED TACTILE TRANSPORT DECK */}
+            <div className="mt-4 sm:mt-5 flex items-center justify-center gap-4">
+              <button
+                onClick={prev}
+                className="hw-btn hw-btn-sec w-11 h-11 rounded-full flex items-center justify-center cursor-pointer"
+                title="上一首"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
+                </svg>
               </button>
-              <button onClick={(e)=>{e.stopPropagation();togglePlay()}}
-                className="w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-all hover:scale-105 active:scale-95"
-                style={{background:`linear-gradient(135deg,${glow},${glow}88)`,boxShadow:`0 4px 16px ${glow}30, 0 1px 3px rgba(0,0,0,0.1)`}}>
-                {isPlaying?(
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="4" width="4" height="16" rx="1.5"/><rect x="14" y="4" width="4" height="16" rx="1.5"/></svg>
-                ):(
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="#fff" className="ml-0.5"><polygon points="6,2 20,12 6,22"/></svg>
+
+              <button
+                onClick={togglePlay}
+                className="hw-btn hw-btn-play w-14 h-14 rounded-full flex items-center justify-center cursor-pointer"
+                title="播放 / 暂停 (Space)"
+              >
+                {isPlaying ? (
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+                  </svg>
+                ) : (
+                  <svg className="w-5 h-5 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M8 5.14v14l11-7-11-7z" />
+                  </svg>
                 )}
               </button>
-              <button onClick={(e)=>{e.stopPropagation();next()}}
-                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all hover:scale-110 active:scale-95"
-                style={{background:"#e8e4dc",border:"1.5px solid rgba(0,0,0,0.1)",boxShadow:"0 2px 4px rgba(0,0,0,0.06)"}}>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="rgba(0,0,0,0.4)"><polygon points="6,2 18,12 6,22"/><rect x="18" y="4" width="4" height="16"/></svg>
+
+              <button
+                onClick={next}
+                className="hw-btn hw-btn-sec w-11 h-11 rounded-full flex items-center justify-center cursor-pointer"
+                title="下一首"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+                </svg>
               </button>
             </div>
 
-            <span className="absolute bottom-2 left-0 right-0 text-center text-[7px]"
-              style={{color:"rgba(0,0,0,0.15)",fontFamily:"'Space Grotesk',sans-serif"}}>WM-AI1 · AI MUSIC PLAYER</span>
+            {/* Micro Hardware Footer */}
+            <div className="mt-4 pt-2.5 border-t border-current/10 flex items-center justify-between font-mono-num text-[9px] tracking-[0.15em] opacity-40">
+              <span>HI-RES NEURAL</span>
+              <span>{theme.bpm} BPM · {theme.musicalKey.toUpperCase()}</span>
+            </div>
           </div>
+
+          {/* Mobile-Only 2-Line Live Mini Lyric Bar under Walkman (Tap to open Fullscreen Lyrics!) */}
+          <button
+            onClick={() => selectTab(lyrics.length > 0 ? "lyrics" : "notes")}
+            className="lg:hidden mt-5 w-full max-w-[320px] px-4 py-2.5 rounded-2xl bg-white/[0.05] border border-white/[0.08] text-center active:scale-[0.98] transition cursor-pointer"
+          >
+            {currentSplit ? (
+              <>
+                <p className="text-sm font-medium text-white/95 truncate">{currentSplit.primary}</p>
+                {currentSplit.secondary ? (
+                  <p className="text-xs text-white/55 truncate mt-0.5">{currentSplit.secondary}</p>
+                ) : (
+                  <p className="font-mono-num text-[10px] text-white/35 mt-1 tracking-wider">点击展开完整景深歌词</p>
+                )}
+              </>
+            ) : (
+              <p className="font-mono-num text-[11px] text-white/50 tracking-wider">
+                {lyrics.length > 0 ? "点击查看完整歌词" : "点击查看唱片内页与评论"}
+              </p>
+            )}
+          </button>
         </div>
 
-        {/* 右侧面板 */}
-        <div className="flex-1 w-full max-w-lg lg:max-w-xl min-h-0 flex flex-col rounded-2xl overflow-hidden"
-          style={{background:"rgba(255,255,255,0.03)",backdropFilter:"blur(30px)",WebkitBackdropFilter:"blur(30px)",border:"1px solid rgba(255,255,255,0.05)"}}>
-
-          <div className="px-5 pt-5 pb-1 shrink-0">
-            <h2 className="text-xl sm:text-2xl font-bold text-white/95 tracking-tight"
-              style={{fontFamily:"-apple-system,'SF Pro Display','PingFang SC',sans-serif"}}>{currentSong.title}</h2>
-            <div className="flex items-center gap-2 mt-0.5 text-[12px] text-white/35 flex-wrap">
-              <span>{currentSong.artist}</span><span>·</span><span>{currentSong.genre}</span>
-              {duration>0&&<><span>·</span><span>{Math.floor(duration/60)} 分钟</span></>}
+        {/* RIGHT COLUMN: SPATIAL DEPTH-OF-FIELD LYRICS / LINER NOTES / COMMENTS */}
+        <div
+          className={`lg:col-span-7 h-full max-h-[68dvh] lg:max-h-[64vh] flex-col justify-center min-h-0 ${
+            mobileMode === "panel" ? "flex" : "hidden lg:flex"
+          }`}
+        >
+          {/* Mobile compact header strip when viewing fullscreen lyrics/panel */}
+          <div className="lg:hidden mb-3 flex items-center justify-between gap-3 px-3.5 py-2 rounded-2xl bg-white/[0.05] border border-white/[0.08] shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg overflow-hidden border border-white/15 shrink-0">
+                <SongArtwork song={currentSong} index={currentIndex} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-white truncate">{currentSong.title}</p>
+                <p className="font-mono-num text-[10px] text-white/45 truncate">{currentSong.genre}</p>
+              </div>
             </div>
+            <button
+              onClick={togglePlay}
+              className="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              {isPlaying ? (
+                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+                </svg>
+              ) : (
+                <svg className="w-3.5 h-3.5 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M8 5.14v14l11-7-11-7z" />
+                </svg>
+              )}
+            </button>
           </div>
 
-          <div className="flex gap-1 px-5 mt-1 mb-1 shrink-0">
-            {["lyrics","comments"].map(t=>(
-              <button key={t} onClick={()=>setViewTab(t)}
-                className={`px-4 py-1.5 text-[13px] font-medium rounded-full transition-all ${viewTab===t?"text-white":"text-white/25 hover:text-white/45"}`}
-                style={{background:viewTab===t?"rgba(255,255,255,0.10)":"transparent"}}>
-                {t==="lyrics"?"歌词":`评论${currentSong.comments?.length>0?` (${currentSong.comments.length})`:""}`}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex-1 min-h-0 px-5 pb-4" style={{overflow:"hidden"}}>
-            {viewTab==="lyrics"?(
-              <div ref={lyricsOuterRef} style={{height:"100%",overflow:"hidden"}}>
-                <div ref={lyricsInnerRef} className="flex flex-col items-center lg:items-start"
-                  style={{gap:"0.75rem",transition:"transform 0.2s linear"}}>
-                  {lyrics.map((l,i)=>(
-                    <p key={i} data-d={i} className={`transition-all duration-500 leading-relaxed ${i===smoothLyricIdx?"text-white/90 font-bold text-lg":"text-white/20 text-sm"}`}
-                      style={{fontFamily:"-apple-system,'PingFang SC',sans-serif"}}>{l.text}</p>
-                  ))}
-                  <div style={{height:"12rem"}}/>
+          {/* TAB 1: SPATIAL BILINGUAL LYRICS */}
+          {rightTab === "lyrics" && (
+            lyrics.length > 0 ? (
+              <div className="relative flex-1 min-h-0 lyrics-mask overflow-hidden">
+                <div
+                  ref={lyricsScrollRef}
+                  onWheel={() => { userScrollingUntilRef.current = Date.now() + 3200 }}
+                  onTouchStart={() => { userScrollingUntilRef.current = Date.now() + 3200 }}
+                  className="lyrics-scroll h-full overflow-y-auto py-[20vh] pr-3 space-y-6"
+                >
+                  {lyrics.map((line, i) => {
+                    const dist = activeLyricIdx >= 0 ? Math.abs(i - activeLyricIdx) : 2
+                    const stateClass = dist === 0 ? "is-active" : dist === 1 ? "is-near" : "is-far"
+                    const { primary, secondary } = splitBilingualLyric(line.text)
+                    return (
+                      <div
+                        key={i}
+                        data-lidx={i}
+                        onClick={() => {
+                          userScrollingUntilRef.current = 0
+                          seek(line.time)
+                          if (!isPlaying) togglePlay()
+                        }}
+                        className={`lyric-line cursor-pointer ${stateClass}`}
+                      >
+                        <div className="text-xl sm:text-2xl font-medium tracking-tight text-white leading-snug">
+                          {primary}
+                        </div>
+                        {secondary && (
+                          <div className="text-sm sm:text-[15px] text-white/72 font-light mt-1.5 leading-relaxed">
+                            {secondary}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
-            ):(
-              <div className="h-full overflow-y-auto lyrics-scroll">
-                <CommentSection songId={currentSong.id} comments={currentSong.comments||[]}/>
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
+                <p className="font-mono-num text-xs tracking-[0.22em] uppercase text-white/35">
+                  INSTRUMENTAL / NO LYRICS
+                </p>
+                <p className="text-sm text-white/50 mt-2">
+                  此曲暂无同步歌词，已为你准备好唱片内页创作档案
+                </p>
+                <button
+                  onClick={() => setRightTab("notes")}
+                  className="mt-4 px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/18 text-xs text-white/85 transition cursor-pointer"
+                >
+                  查看唱片内页
+                </button>
               </div>
-            )}
-          </div>
+            )
+          )}
+
+          {/* TAB 2: EDITORIAL AI LINER NOTES */}
+          {rightTab === "notes" && (
+            <div className="flex-1 min-h-0 overflow-y-auto lyrics-scroll py-2 pr-2 flex flex-col justify-center">
+              <div className="max-w-xl space-y-6">
+                <div>
+                  <div className="font-mono-num text-[10px] tracking-[0.22em] uppercase text-white/40 mb-2">
+                    LINER NOTES · NEURAL ARCHIVE
+                  </div>
+                  <h3 className="text-2xl sm:text-3xl font-light text-white tracking-wide">
+                    {currentSong.title}
+                  </h3>
+                  <p className="mt-3 text-sm leading-relaxed text-white/68">
+                    {theme.concept}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-4 py-4 border-y border-white/10 font-mono-num">
+                  <div>
+                    <div className="text-[10px] tracking-[0.18em] text-white/35 uppercase">TEMPO</div>
+                    <div className="text-sm text-white/90 mt-1">{theme.bpm} BPM</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] tracking-[0.18em] text-white/35 uppercase">KEY</div>
+                    <div className="text-sm text-white/90 mt-1">{theme.musicalKey}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] tracking-[0.18em] text-white/35 uppercase">CREDITS</div>
+                    <div className="text-sm text-white/90 mt-1 truncate">{currentSong.artist}</div>
+                  </div>
+                </div>
+
+                {theme.prompt && (
+                  <div>
+                    <div className="font-mono-num text-[10px] tracking-[0.2em] uppercase text-white/40 mb-2">
+                      GENERATIVE PROMPT
+                    </div>
+                    <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/[0.08] font-mono-num text-xs leading-relaxed text-white/75">
+                      {theme.prompt}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2">
+                  {[currentSong.genre, `${fmt(duration || currentSong.duration)}`, "STEREO TAPE", "AUDIOVERSE EDITION"]
+                    .filter(Boolean)
+                    .map((tag) => (
+                      <span
+                        key={tag}
+                        className="px-3 py-1 rounded-full bg-white/[0.06] border border-white/10 font-mono-num text-[11px] text-white/75"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: COMMENTS (Bug Fixed: passes onAddComment={addComment}!) */}
+          {rightTab === "comments" && (
+            <div className="flex-1 min-h-0">
+              <CommentSection
+                songId={currentSong.id}
+                comments={currentSong.comments || []}
+                onAddComment={addComment}
+              />
+            </div>
+          )}
         </div>
       </div>
 
-      <div className="relative z-10 px-6 pt-2 pb-5"
-        style={{background:"rgba(255,255,255,0.03)",backdropFilter:"blur(40px)",WebkitBackdropFilter:"blur(40px)",borderTop:"1px solid rgba(255,255,255,0.04)"}}>
-        <div className="relative h-[3px] rounded-full cursor-pointer group/progress mb-3" style={{background:"rgba(255,255,255,0.06)"}}
-          onClick={e=>{const r=e.currentTarget.getBoundingClientRect();seek((e.clientX-r.left)/r.width*duration)}}>
-          <div className="absolute inset-y-0 left-0 rounded-full" style={{width:`${progress}%`,background:`linear-gradient(90deg,${glow},${glow}88)`}}/>
-          <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white shadow-lg opacity-0 group-hover/progress:opacity-100 transition-opacity" style={{left:`${progress}%`}}/>
-        </div>
-        <div className="flex items-center justify-between mb-3 text-[11px] text-white/20" style={{fontFamily:"'SF Mono',monospace"}}>
-          <span>{fmt(currentTime)}</span><span>{fmt(duration)}</span>
-        </div>
-        <div className="flex items-center justify-between">
-          <div className="hidden sm:flex items-center gap-2 w-28">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="1.5"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>{volume>0&&<path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>}</svg>
-            <input type="range" min="0" max="1" step="0.01" value={volume} onChange={e=>changeVolume(parseFloat(e.target.value))} className="w-20"/>
+      {/* MINIMAL BOTTOM WAVEFORM SCRUBBER BAR (Zero duplicate Play buttons, Zero native blue slider!) */}
+      <div className="relative z-20 px-4 sm:px-10 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))] max-w-6xl w-full mx-auto shrink-0">
+        <div className="flex items-center gap-3 sm:gap-5 px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-2xl bg-black/30 backdrop-blur-xl border border-white/[0.08]">
+          <span className="font-mono-num text-[11px] sm:text-xs text-white/75 w-9 sm:w-10 text-right shrink-0">
+            {fmt(currentTime)}
+          </span>
+
+          <div className="flex-1 min-w-0">
+            <WaveformScrubber
+              peaks={peaks}
+              currentTime={currentTime}
+              duration={duration}
+              accent={theme.accent}
+              onSeek={seek}
+            />
           </div>
-          <div className="flex items-center gap-8 mx-auto">
-            <button onClick={prev} className="text-white/30 hover:text-white/60"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,12 18,2 18,22"/><rect x="2" y="4" width="4" height="16" rx="1"/></svg></button>
-            <button onClick={togglePlay} className="w-[52px] h-[52px] rounded-full flex items-center justify-center transition-all hover:scale-105 active:scale-95" style={{background:`linear-gradient(135deg,${glow},${glow}88)`}}>
-              {isPlaying?<svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>:<svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" className="ml-0.5"><polygon points="6,2 20,12 6,22"/></svg>}
+
+          <span className="font-mono-num text-[11px] sm:text-xs text-white/45 w-9 sm:w-10 shrink-0">
+            {fmt(duration)}
+          </span>
+
+          {/* Custom Monochrome Volume Control (Desktop/Tablet) */}
+          <div className="hidden sm:flex items-center gap-2 pl-3 border-l border-white/10 shrink-0">
+            <button
+              onClick={toggleMute}
+              className={`transition cursor-pointer ${muted || volume === 0 ? "text-rose-400" : "text-white/65 hover:text-white"}`}
+              title="静音 (M)"
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                {!muted && volume > 0 && <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />}
+                {!muted && volume > 0.5 && <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />}
+                {(muted || volume === 0) && (
+                  <>
+                    <line x1="23" y1="9" x2="17" y2="15" />
+                    <line x1="17" y1="9" x2="23" y2="15" />
+                  </>
+                )}
+              </svg>
             </button>
-            <button onClick={next} className="text-white/30 hover:text-white/60"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,2 18,12 6,22"/><rect x="18" y="4" width="4" height="16" rx="1"/></svg></button>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.01"
+              value={muted ? 0 : volume}
+              onChange={(e) => changeVolume(parseFloat(e.target.value))}
+              className="precision-range w-20"
+            />
           </div>
-          <div className="w-28 hidden sm:block"/>
+
+          {/* Play Mode & Like */}
+          <div className="flex items-center gap-2 pl-2 border-l border-white/10 shrink-0">
+            <button
+              onClick={cycleMode}
+              className="w-7 h-7 rounded-full flex items-center justify-center text-white/55 hover:text-white hover:bg-white/10 transition font-mono-num text-xs cursor-pointer"
+              title={mode.label}
+              style={{ color: playMode !== "NORMAL" ? theme.accent : undefined }}
+            >
+              {mode.icon}
+            </button>
+            <button
+              onClick={() => toggleLike?.(currentSong.id, currentSong.isLiked)}
+              className={`w-7 h-7 rounded-full flex items-center justify-center transition cursor-pointer ${
+                currentSong.isLiked ? "text-rose-400 bg-rose-500/12" : "text-white/50 hover:text-white hover:bg-white/10"
+              }`}
+              title="喜欢"
+            >
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill={currentSong.isLiked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+              </svg>
+            </button>
+          </div>
         </div>
       </div>
     </div>

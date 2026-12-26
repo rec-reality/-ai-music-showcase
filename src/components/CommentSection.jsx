@@ -10,71 +10,78 @@ function timeAgo(dateStr) {
   return `${Math.floor(diff / 86400)} 天前`
 }
 
-export default function CommentSection({ songId, comments, onAddComment }) {
+export default function CommentSection({ songId, comments = [], onAddComment }) {
   const [name, setName] = useState("")
   const [text, setText] = useState("")
   const [submitting, setSubmitting] = useState(false)
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (!text.trim()) return
+    if (!text.trim() || !onAddComment) return
     setSubmitting(true)
-    await onAddComment(songId, name.trim(), text.trim())
-    setText("")
-    setSubmitting(false)
+    try {
+      await onAddComment(songId, name.trim(), text.trim())
+      setText("")
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Comment list */}
-      <div className="flex-1 overflow-y-auto min-h-0 pr-2 space-y-3 lyrics-scroll">
+    <div className="flex flex-col h-full min-h-0">
+      <div className="flex-1 overflow-y-auto min-h-0 pr-1 space-y-3 lyrics-scroll">
         {comments.length === 0 ? (
-          <p className="text-white/15 text-sm text-center py-8">暂无评论，来说点什么吧</p>
+          <div className="text-center py-12">
+            <p className="font-mono-num text-[11px] tracking-[0.2em] uppercase text-white/25">
+              NO COMMENTS YET
+            </p>
+            <p className="text-white/35 text-xs mt-1.5">听完这首歌，写下你的第一句共鸣</p>
+          </div>
         ) : (
           comments.map((c) => (
-            <div key={c.id} className="bg-white/[0.03] border border-white/[0.05] rounded-xl p-4">
-              <div className="flex items-center gap-3 mb-1.5">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-400 to-cyan-400 flex items-center justify-center text-xs font-bold text-black">
+            <div
+              key={c.id}
+              className="bg-white/[0.04] border border-white/[0.07] rounded-2xl p-4 backdrop-blur-md"
+            >
+              <div className="flex items-center gap-2.5 mb-2">
+                <div className="w-7 h-7 rounded-full bg-white/12 border border-white/15 flex items-center justify-center text-[11px] font-medium text-white/90 shrink-0">
                   {c.author_name?.[0] || "匿"}
                 </div>
-                <span className="text-sm text-white/70 font-medium">{c.author_name || "匿名用户"}</span>
-                <span className="text-xs text-white/20">{timeAgo(c.created_at)}</span>
+                <span className="text-xs text-white/85 font-medium truncate">
+                  {c.author_name || "匿名听众"}
+                </span>
+                <span className="ml-auto font-mono-num text-[10px] text-white/30 shrink-0">
+                  {timeAgo(c.created_at)}
+                </span>
               </div>
-              <p className="text-sm text-white/50 leading-relaxed pl-11">{c.content}</p>
+              <p className="text-sm text-white/70 leading-relaxed pl-9">{c.content}</p>
             </div>
           ))
         )}
       </div>
 
-      {/* Input */}
-      <form onSubmit={handleSubmit} className="shrink-0 mt-3 space-y-2">
+      <form onSubmit={handleSubmit} className="shrink-0 pt-3 mt-2 border-t border-white/[0.08] space-y-2">
         <input
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="昵称（选填）"
           maxLength={20}
-          className="w-full px-4 py-2 bg-white/[0.04] border border-white/[0.08] rounded-lg
-                     text-white/70 text-sm placeholder:text-white/15
-                     focus:outline-none focus:border-purple-400/30 transition-colors"
+          className="w-full px-3.5 py-2 bg-white/[0.05] border border-white/[0.1] rounded-xl text-white/85 text-xs placeholder:text-white/25 focus:outline-none focus:border-white/30 transition-colors"
         />
         <div className="flex gap-2">
           <input
             type="text"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="写下你的想法..."
+            placeholder="写下你的听感..."
             maxLength={500}
-            className="flex-1 px-4 py-2 bg-white/[0.04] border border-white/[0.08] rounded-lg
-                       text-white/70 text-sm placeholder:text-white/15
-                       focus:outline-none focus:border-purple-400/30 transition-colors"
+            className="flex-1 px-3.5 py-2 bg-white/[0.05] border border-white/[0.1] rounded-xl text-white/85 text-xs placeholder:text-white/25 focus:outline-none focus:border-white/30 transition-colors"
           />
           <button
             type="submit"
             disabled={!text.trim() || submitting}
-            className="px-5 py-2 rounded-lg bg-gradient-to-r from-purple-500 to-cyan-400
-                       text-black text-sm font-semibold disabled:opacity-20 disabled:cursor-not-allowed
-                       hover:opacity-90 transition-opacity shrink-0"
+            className="px-4 py-2 rounded-xl bg-white text-black text-xs font-semibold disabled:opacity-25 disabled:cursor-not-allowed hover:bg-white/90 transition shrink-0 cursor-pointer"
           >
             {submitting ? "..." : "发送"}
           </button>

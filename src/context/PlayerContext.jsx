@@ -3,39 +3,59 @@ import { createContext, useContext, useState, useRef, useCallback, useEffect } f
 const PlayerContext = createContext(null)
 
 const SHUFFLE_HISTORY_MAX = 30
+const FINISH_STORAGE_KEY = "audioverse_walkman_finish"
 
 export function PlayerProvider({ children, songs = [], toggleLike, addComment }) {
   const [currentIndex, setCurrentIndex] = useState(-1)
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
-  const [volume, setVolume] = useState(0.7)
+  const [volume, setVolume] = useState(0.75)
+  const [muted, setMuted] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [playMode, setPlayMode] = useState("REPEAT_ALL") // NORMAL | REPEAT_ONE | REPEAT_ALL | SHUFFLE
+  const [walkmanFinish, setWalkmanFinishState] = useState(() => {
+    try {
+      const saved = localStorage.getItem(FINISH_STORAGE_KEY)
+      return ["cream", "silver", "obsidian"].includes(saved) ? saved : "cream"
+    } catch {
+      return "cream"
+    }
+  })
+
   const playModeRef = useRef(playMode)
   const shuffleHistoryRef = useRef([])
   const audioRef = useRef(null)
   const currentIndexRef = useRef(currentIndex)
   const songsRef = useRef(songs)
 
-  // Keep refs in sync so onEnded closure always sees latest values
   useEffect(() => { playModeRef.current = playMode }, [playMode])
   useEffect(() => { currentIndexRef.current = currentIndex }, [currentIndex])
   useEffect(() => { songsRef.current = songs }, [songs])
 
   const currentSong = currentIndex >= 0 ? songs[currentIndex] : null
 
+  const setWalkmanFinish = useCallback((finish) => {
+    if (!["cream", "silver", "obsidian"].includes(finish)) return
+    setWalkmanFinishState(finish)
+    try {
+      localStorage.setItem(FINISH_STORAGE_KEY, finish)
+    } catch {
+      // Ignore storage quota / private mode errors
+    }
+  }, [])
+
   const play = useCallback((index) => {
-    if (songs.length === 0 || index < 0 || index >= songs.length) return
-    if (index === currentIndex && audioRef.current) {
-      audioRef.current.play()
-      setIsPlaying(true)
+    const list = songsRef.current
+    if (list.length === 0 || index < 0 || index >= list.length) return
+    if (index === currentIndexRef.current && audioRef.current) {
+      audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {})
       return
     }
     setCurrentIndex(index)
     setCurrentTime(0)
-    setDuration(songs[index]?.duration || 0)
-  }, [currentIndex, songs.length])
+    setDuration(list[index]?.duration || 0)
+  }, [])
 
   const pause = useCallback(() => {
     audioRef.current?.pause()
@@ -45,22 +65,22 @@ export function PlayerProvider({ children, songs = [], toggleLike, addComment })
   const togglePlay = useCallback(() => {
     const audio = audioRef.current
     if (!audio) return
-    if (isPlaying) {
+    if (currentIndexRef.current < 0 && songsRef.current.length > 0) {
+      play(0)
+      return
+    }
+    if (!audio.paused) {
       audio.pause()
       setIsPlaying(false)
     } else {
-      audio.play().then(() => {
-        setIsPlaying(true)
-      }).catch(() => {
-        // 移动端自动播放被拦截，保持暂停状态
-      })
+      audio.play().then(() => setIsPlaying(true)).catch(() => {})
     }
-  }, [isPlaying])
+  }, [play])
 
   const next = useCallback(() => {
-    if (songs.length === 0) return
-    const cur = currentIndexRef.current
     const list = songsRef.current
+    if (list.length === 0) return
+    const cur = currentIndexRef.current
     if (playModeRef.current === "SHUFFLE") {
       shuffleHistoryRef.current.push(cur)
       if (shuffleHistoryRef.current.length > SHUFFLE_HISTORY_MAX) shuffleHistoryRef.current.shift()
@@ -79,9 +99,9 @@ export function PlayerProvider({ children, songs = [], toggleLike, addComment })
   }, [play])
 
   const prev = useCallback(() => {
-    if (songs.length === 0) return
-    const cur = currentIndexRef.current
     const list = songsRef.current
+    if (list.length === 0) return
+    const cur = currentIndexRef.current
     if (playModeRef.current === "SHUFFLE" && shuffleHistoryRef.current.length > 0) {
       play(shuffleHistoryRef.current.pop())
       return
@@ -90,21 +110,37 @@ export function PlayerProvider({ children, songs = [], toggleLike, addComment })
   }, [play])
 
   const seek = useCallback((time) => {
+    const audio = audioRef.current
+    if (!audio) return
+    const clamped = Math.max(0, Math.min(audio.duration || duration || time, time))
+    audio.currentTime = clamped
+    setCurrentTime(clamped)
+  }, [duration])
+
+  const changeVolume = useCallback((v) => {
+    const clamped = Math.max(0, Math.min(1, v))
+    setVolume(clamped)
+    if (clamped > 0) setMuted(false)
     if (audioRef.current) {
-      audioRef.current.currentTime = time
-      setCurrentTime(time)
+      audioRef.current.volume = clamped
+      audioRef.current.muted = false
     }
   }, [])
 
-  const changeVolume = useCallback((v) => {
-    setVolume(v)
-    if (audioRef.current) {
-      audioRef.current.volume = v
-    }
+  const toggleMute = useCallback(() => {
+    setMuted((prevMuted) => {
+      const nextMuted = !prevMuted
+      if (audioRef.current) audioRef.current.muted = nextMuted
+      return nextMuted
+    })
   }, [])
 
   const openFullscreen = useCallback((index) => {
-    play(index)
+    if (typeof index === "number" && index >= 0) {
+      play(index)
+    } else if (currentIndexRef.current < 0 && songsRef.current.length > 0) {
+      play(0)
+    }
     setIsFullscreen(true)
   }, [play])
 
@@ -115,25 +151,28 @@ export function PlayerProvider({ children, songs = [], toggleLike, addComment })
   // Create audio element once
   useEffect(() => {
     const audio = new Audio()
+    audio.preload = "metadata"
     audio.volume = volume
 
     const onTimeUpdate = () => setCurrentTime(audio.currentTime)
-    const onLoadedMetadata = () => setDuration(audio.duration)
+    const onLoadedMetadata = () => {
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        setDuration(audio.duration)
+      }
+    }
     const onEnded = () => {
       setIsPlaying(false)
       const mode = playModeRef.current
       const cur = currentIndexRef.current
       const list = songsRef.current
+      if (list.length === 0) return
 
       if (mode === "REPEAT_ONE") {
-        // 单曲循环
-        const a = audio
-        if (a) { a.currentTime = 0; a.play().catch(() => {}) }
+        audio.currentTime = 0
+        audio.play().catch(() => {})
         return
       }
-
       if (mode === "SHUFFLE") {
-        // 随机播放
         shuffleHistoryRef.current.push(cur)
         if (shuffleHistoryRef.current.length > SHUFFLE_HISTORY_MAX) shuffleHistoryRef.current.shift()
         const pool = list.map((_, i) => i).filter((i) => !shuffleHistoryRef.current.includes(i))
@@ -147,13 +186,8 @@ export function PlayerProvider({ children, songs = [], toggleLike, addComment })
         }
         return
       }
-
-      // REPEAT_ALL / NORMAL: 顺序播放下一首
       const nextIndex = (cur + 1) % list.length
-      if (mode === "NORMAL" && nextIndex === 0) {
-        // NORMAL模式播完最后一首就停
-        return
-      }
+      if (mode === "NORMAL" && nextIndex === 0) return
       play(nextIndex)
     }
     const onPlay = () => setIsPlaying(true)
@@ -184,15 +218,65 @@ export function PlayerProvider({ children, songs = [], toggleLike, addComment })
     const audio = audioRef.current
     audio.src = currentSong.audio
     audio.play().catch(() => {
-      // 移动端自动播放被拦截时，不强制播放，等用户手动触发
       setIsPlaying(false)
     })
   }, [currentIndex]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Sync volume changes to audio element
+  // Sync volume & mute
   useEffect(() => {
-    if (audioRef.current) audioRef.current.volume = volume
-  }, [volume])
+    if (audioRef.current) {
+      audioRef.current.volume = volume
+      audioRef.current.muted = muted
+    }
+  }, [volume, muted])
+
+  // System Media Session API (headphone buttons, lockscreen, macOS Control Center)
+  useEffect(() => {
+    if (!currentSong || typeof navigator === "undefined" || !("mediaSession" in navigator)) return
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: currentSong.title,
+        artist: currentSong.artist || "LINING & SUNO AI",
+        album: `AUDIOVERSE · ${currentSong.genre || "AI MUSIC"}`,
+      })
+      navigator.mediaSession.setActionHandler("play", () => togglePlay())
+      navigator.mediaSession.setActionHandler("pause", () => pause())
+      navigator.mediaSession.setActionHandler("previoustrack", () => prev())
+      navigator.mediaSession.setActionHandler("nexttrack", () => next())
+      navigator.mediaSession.setActionHandler("seekto", (d) => {
+        if (typeof d.seekTime === "number") seek(d.seekTime)
+      })
+    } catch {
+      // MediaSession not supported in this browser context
+    }
+  }, [currentSong, togglePlay, pause, prev, next, seek])
+
+  // Global keyboard shortcuts (Space, ArrowLeft/Right, M, Escape)
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = e.target?.tagName
+      if (tag === "INPUT" || tag === "TEXTAREA" || e.target?.isContentEditable) return
+
+      if (e.code === "Space") {
+        if (currentIndexRef.current >= 0) {
+          e.preventDefault()
+          togglePlay()
+        }
+      } else if (e.code === "ArrowRight" && currentIndexRef.current >= 0) {
+        e.preventDefault()
+        seek((audioRef.current?.currentTime || 0) + 5)
+      } else if (e.code === "ArrowLeft" && currentIndexRef.current >= 0) {
+        e.preventDefault()
+        seek((audioRef.current?.currentTime || 0) - 5)
+      } else if (e.key?.toLowerCase() === "m" && currentIndexRef.current >= 0) {
+        toggleMute()
+      } else if (e.code === "Escape" && isFullscreen) {
+        closeFullscreen()
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [togglePlay, seek, toggleMute, isFullscreen, closeFullscreen])
 
   return (
     <PlayerContext.Provider value={{
@@ -202,6 +286,7 @@ export function PlayerProvider({ children, songs = [], toggleLike, addComment })
       currentTime,
       duration,
       volume,
+      muted,
       songs,
       audioRef,
       play,
@@ -211,11 +296,14 @@ export function PlayerProvider({ children, songs = [], toggleLike, addComment })
       prev,
       seek,
       changeVolume,
+      toggleMute,
       isFullscreen,
       openFullscreen,
       closeFullscreen,
       playMode,
       setPlayMode,
+      walkmanFinish,
+      setWalkmanFinish,
       toggleLike,
       addComment,
     }}>
@@ -224,6 +312,7 @@ export function PlayerProvider({ children, songs = [], toggleLike, addComment })
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function usePlayer() {
   const ctx = useContext(PlayerContext)
   if (!ctx) throw new Error("usePlayer must be inside PlayerProvider")
