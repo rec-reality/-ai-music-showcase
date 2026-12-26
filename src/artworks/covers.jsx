@@ -141,45 +141,106 @@ function MarlboroCover({ uid, indexLabel }) {
   )
 }
 
-function KintsugiPearCover({ uid, indexLabel }) {
+/* 《Broken Forever》 — Luxury Alt-R&B Minimalism:
+   Smoked-glass hourglass with a single crisp fracture leaking golden sand into velvet night */
+function BrokenHourglassCover({ uid, indexLabel }) {
   return (
     <svg viewBox="0 0 400 400" className="w-full h-full block" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <linearGradient id={`${uid}-bg`} x1="0" y1="0" x2="0.9" y2="1">
-          <stop offset="0%" stopColor="#f7d72c" />
-          <stop offset="55%" stopColor="#e8bc0c" />
-          <stop offset="100%" stopColor="#c99304" />
-        </linearGradient>
-        <radialGradient id={`${uid}-body`} cx="35%" cy="32%" r="68%">
-          <stop offset="0%" stopColor="#fff49c" />
-          <stop offset="38%" stopColor="#e2c928" />
-          <stop offset="76%" stopColor="#b0910b" />
-          <stop offset="100%" stopColor="#6e5606" />
+        <radialGradient id={`${uid}-bg`} cx="50%" cy="46%" r="70%">
+          <stop offset="0%" stopColor="#2c1d10" />
+          <stop offset="56%" stopColor="#120c08" />
+          <stop offset="100%" stopColor="#060404" />
         </radialGradient>
-        <linearGradient id={`${uid}-kin`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#fffbe0" />
-          <stop offset="45%" stopColor="#f5c94c" />
-          <stop offset="100%" stopColor="#fff8cc" />
+        <radialGradient id={`${uid}-aura`} cx="52%" cy="54%" r="44%">
+          <stop offset="0%" stopColor="#f5c469" stopOpacity="0.32" />
+          <stop offset="60%" stopColor="#b87624" stopOpacity="0.09" />
+          <stop offset="100%" stopColor="#120c08" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={`${uid}-glass`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="rgba(255,244,218,0.18)" />
+          <stop offset="45%" stopColor="rgba(255,232,188,0.04)" />
+          <stop offset="100%" stopColor="rgba(245,196,105,0.14)" />
+        </linearGradient>
+        <linearGradient id={`${uid}-sand`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fef3c7" />
+          <stop offset="55%" stopColor="#e6a947" />
+          <stop offset="100%" stopColor="#9c5e16" />
         </linearGradient>
       </defs>
+
       <rect width="400" height="400" fill={`url(#${uid}-bg)`} />
-      <polygon points="0,0 165,0 0,210" fill="rgba(105,68,0,0.16)" />
-      <polygon points="400,155 400,400 185,400" fill="rgba(95,58,0,0.18)" />
-      <line x1="0" y1="312" x2="400" y2="312" stroke="rgba(92,58,0,0.22)" strokeWidth="1" />
-      <rect x="0" y="312" width="400" height="88" fill="rgba(110,72,0,0.08)" />
-      <ellipse cx="216" cy="316" rx="74" ry="13" fill="rgba(78,48,0,0.34)" />
-      <ellipse cx="204" cy="315" rx="46" ry="8" fill="rgba(54,32,0,0.28)" />
-      <path d="M198 112 Q204 78 224 68" fill="none" stroke="#4f3b0c" strokeWidth="4.5" strokeLinecap="round" />
-      <path className="anim-leaf" d="M206 90 C224 72 252 72 260 88 C242 98 222 100 206 90 Z" fill="#6b5412" opacity="0.88" />
-      <path d="M198 108 C224 110 242 158 258 202 C278 254 252 316 198 317 C144 316 118 254 138 202 C154 158 172 110 198 108 Z" fill={`url(#${uid}-body)`} />
-      <path d="M150 206 C140 244 150 284 176 302" fill="none" stroke="rgba(255,252,215,0.45)" strokeWidth="3" strokeLinecap="round" />
-      <ellipse cx="174" cy="198" rx="11" ry="34" transform="rotate(-14 174 198)" fill="rgba(255,255,230,0.28)" />
-      <path d="M144 248 L166 240 L182 254 L204 244 L224 260 L254 249" fill="none" stroke="rgba(70,44,0,0.45)" strokeWidth="3.6" strokeLinejoin="round" />
-      <path className="anim-kintsugi" d="M144 248 L166 240 L182 254 L204 244 L224 260 L254 249" fill="none" stroke={`url(#${uid}-kin)`} strokeWidth="2" strokeLinejoin="round" />
-      <path d="M182 254 L190 278 L184 302" fill="none" stroke={`url(#${uid}-kin)`} strokeWidth="1.3" strokeLinejoin="round" opacity="0.88" />
-      <circle className="anim-kintsugi-spark" cx="204" cy="244" r="2.8" fill="#fffbe6" />
-      <text x="28" y="40" fontFamily="ui-monospace, monospace" fontSize="8.5" fill="rgba(68,44,0,0.62)" letterSpacing="2.8">{indexLabel} · KINTSUGI R&amp;B</text>
-      <text x="372" y="376" textAnchor="end" fontFamily="ui-monospace, monospace" fontSize="8.5" fill="rgba(68,44,0,0.58)" letterSpacing="2">78 BPM · A MAJ</text>
+      <rect className="anim-sector-breath" width="400" height="400" fill={`url(#${uid}-aura)`} />
+      <rect x="20" y="20" width="360" height="360" fill="none" stroke="rgba(245,196,105,0.13)" strokeWidth="1" />
+
+      {/* Minimalist brushed-brass top & bottom hourglass caps */}
+      <line x1="126" y1="86" x2="274" y2="86" stroke="#e8c27a" strokeWidth="3" strokeLinecap="round" opacity="0.88" />
+      <line x1="126" y1="314" x2="274" y2="314" stroke="#e8c27a" strokeWidth="3" strokeLinecap="round" opacity="0.55" />
+
+      {/* Upper Intact Smoked-Glass Chamber */}
+      <path
+        d="M140 86 C140 144 176 178 196 196 L204 196 C224 178 260 144 260 86 Z"
+        fill={`url(#${uid}-glass)`}
+        stroke="rgba(255,236,198,0.42)"
+        strokeWidth="1.3"
+      />
+      {/* Remaining golden sand funneling in upper bulb */}
+      <path
+        d="M158 138 Q200 148 242 138 C230 166 212 184 202 195 L198 195 C188 184 170 166 158 138 Z"
+        fill={`url(#${uid}-sand)`}
+        opacity="0.92"
+      />
+
+      {/* Lower Fractured Glass Chamber — left wall intact, right lower wall cleanly broken away */}
+      <path
+        d="M196 204 C176 222 140 256 140 314 L218 314 L224 276 L246 254 C236 232 216 216 204 204 Z"
+        fill={`url(#${uid}-glass)`}
+        stroke="rgba(255,236,198,0.38)"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
+      {/* Crisp luminous fracture rim on the broken lower glass edge */}
+      <polyline
+        points="246,254 224,276 218,314"
+        fill="none"
+        stroke="#fef3c7"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+        opacity="0.88"
+      />
+
+      {/* Continuous delicate falling golden sand thread */}
+      <line x1="200" y1="196" x2="200" y2="288" stroke="#fde68a" strokeWidth="1.6" opacity="0.9" />
+
+      {/* Golden sand spilling gracefully out through the open fracture into dark space */}
+      <path
+        d="M168 314 Q198 274 224 294 C246 310 278 314 304 314 Z"
+        fill={`url(#${uid}-sand)`}
+        opacity="0.88"
+      />
+      <path
+        className="anim-kintsugi"
+        d="M200 284 C218 286 236 296 266 308"
+        fill="none"
+        stroke="#fffbeb"
+        strokeWidth="1.1"
+        strokeLinecap="round"
+        opacity="0.7"
+      />
+
+      {/* A few weightless golden sand motes drifting slowly away from the break */}
+      <g fill="#fde68a">
+        <circle className="anim-firefly-a" cx="256" cy="272" r="2" opacity="0.85" />
+        <circle className="anim-firefly-b" cx="276" cy="288" r="1.6" opacity="0.72" />
+        <circle className="anim-firefly-a" cx="242" cy="242" r="1.4" opacity="0.65" />
+        <circle className="anim-firefly-b" cx="292" cy="302" r="1.3" opacity="0.55" />
+      </g>
+
+      {/* Subtle glass specular sheen line on upper-left curve */}
+      <path d="M150 98 C151 134 168 160 184 176" fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="1.4" strokeLinecap="round" />
+
+      <text x="32" y="44" fontFamily="ui-monospace, monospace" fontSize="8.5" fill="rgba(245,196,105,0.56)" letterSpacing="2.8">{indexLabel} · ALT-R&amp;B</text>
+      <text x="366" y="372" textAnchor="end" fontFamily="ui-monospace, monospace" fontSize="8.5" fill="rgba(245,196,105,0.45)" letterSpacing="2.4">BROKEN FOREVER</text>
     </svg>
   )
 }
@@ -469,152 +530,81 @@ function BauhausSisyphusCover({ uid, indexLabel }) {
   )
 }
 
-/* 《裂痕之舞》 — Fractured Obsidian Porcelain × Dancing Luminous Light Ribbons:
-   "There is a crack in everything, that's how the light gets in" — levitating shards & glowing teal-gold fissures */
+/* 《裂痕之舞》 — Lucio Fontana Minimalist Spatial Slash:
+   Ultra-clean parted obsidian-teal monolith disc with a single graceful luminous S-curve fissure */
 function CrackDanceCover({ uid, indexLabel }) {
   return (
     <svg viewBox="0 0 400 400" className="w-full h-full block" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <radialGradient id={`${uid}-bg`} cx="50%" cy="50%" r="72%">
-          <stop offset="0%" stopColor="#123d47" />
-          <stop offset="56%" stopColor="#081c24" />
-          <stop offset="100%" stopColor="#03090d" />
+          <stop offset="0%" stopColor="#123842" />
+          <stop offset="58%" stopColor="#071920" />
+          <stop offset="100%" stopColor="#03090c" />
         </radialGradient>
-        <radialGradient id={`${uid}-core`} cx="50%" cy="50%" r="48%">
-          <stop offset="0%" stopColor="#fef3c7" stopOpacity="0.92" />
-          <stop offset="28%" stopColor="#5eead4" stopOpacity="0.58" />
-          <stop offset="65%" stopColor="#0d9488" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="#081c24" stopOpacity="0" />
+        <radialGradient id={`${uid}-glow`} cx="50%" cy="50%" r="44%">
+          <stop offset="0%" stopColor="#fef9c3" stopOpacity="0.82" />
+          <stop offset="28%" stopColor="#5eead4" stopOpacity="0.48" />
+          <stop offset="68%" stopColor="#0d9488" stopOpacity="0.12" />
+          <stop offset="100%" stopColor="#071920" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id={`${uid}-shardL`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#1e3c45" />
-          <stop offset="58%" stopColor="#0e2028" />
-          <stop offset="100%" stopColor="#060f14" />
+        <linearGradient id={`${uid}-discL`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#1c3c45" />
+          <stop offset="100%" stopColor="#08151b" />
         </linearGradient>
-        <linearGradient id={`${uid}-shardR`} x1="1" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#234852" />
-          <stop offset="52%" stopColor="#10252e" />
-          <stop offset="100%" stopColor="#060e13" />
+        <linearGradient id={`${uid}-discR`} x1="1" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#214650" />
+          <stop offset="100%" stopColor="#08151b" />
         </linearGradient>
-        <linearGradient id={`${uid}-vein`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#fef9c3" />
-          <stop offset="48%" stopColor="#5eead4" />
-          <stop offset="100%" stopColor="#fde68a" />
-        </linearGradient>
-        <linearGradient id={`${uid}-ribbon`} x1="0" y1="0" x2="1" y2="0.6">
-          <stop offset="0%" stopColor="#5eead4" stopOpacity="0.06" />
-          <stop offset="45%" stopColor="#fef08a" stopOpacity="0.72" />
-          <stop offset="72%" stopColor="#5eead4" stopOpacity="0.58" />
-          <stop offset="100%" stopColor="#99f6e4" stopOpacity="0.04" />
+        <linearGradient id={`${uid}-slash`} x1="0.5" y1="0" x2="0.5" y2="1">
+          <stop offset="0%" stopColor="#99f6e4" stopOpacity="0.25" />
+          <stop offset="35%" stopColor="#fef9c3" stopOpacity="1" />
+          <stop offset="65%" stopColor="#5eead4" stopOpacity="0.95" />
+          <stop offset="100%" stopColor="#fde68a" stopOpacity="0.25" />
         </linearGradient>
       </defs>
 
       <rect width="400" height="400" fill={`url(#${uid}-bg)`} />
-      {/* Volumetric light spilling from the fractured center */}
-      <rect className="anim-sector-breath" width="400" height="400" fill={`url(#${uid}-core)`} />
-      {/* Subtle architectural gallery inset frame & orbital guide */}
-      <rect x="20" y="20" width="360" height="360" fill="none" stroke="rgba(94,234,212,0.12)" strokeWidth="1" />
-      <circle cx="200" cy="200" r="146" fill="none" stroke="rgba(153,246,228,0.1)" strokeWidth="0.8" strokeDasharray="3 7" />
+      {/* Calm luminous light breathing behind the single graceful fissure */}
+      <rect className="anim-sector-breath" width="400" height="400" fill={`url(#${uid}-glow)`} />
+      <rect x="20" y="20" width="360" height="360" fill="none" stroke="rgba(153,246,228,0.12)" strokeWidth="1" />
 
-      {/* Subtle light rays escaping out of the main fissure */}
-      <g opacity="0.22">
-        <polygon points="196,196 42,64 106,36" fill="#5eead4" />
-        <polygon points="204,204 362,324 302,368" fill="#fde68a" />
-        <polygon points="204,196 370,124 380,178" fill="#99f6e4" />
-      </g>
+      {/* Left Pure Monolith Half (shifted slightly left along graceful S-curve) */}
+      <path
+        d="M196 86 A114 114 0 0 0 196 314 C178 264 214 218 194 172 C180 140 190 110 196 86 Z"
+        fill={`url(#${uid}-discL)`}
+        stroke="rgba(153,246,228,0.18)"
+        strokeWidth="1"
+      />
 
-      {/* FRACTURED SCULPTURAL OBSIDIAN-PORCELAIN DISC (Split cleanly into 3 drifting halves) */}
-      {/* Upper-Left Fractured Vessel Half */}
-      <g>
-        <path
-          d="M196 82 A118 118 0 0 0 88 232 L134 214 L160 184 L182 192 L192 146 L176 118 Z"
-          fill={`url(#${uid}-shardL)`}
-          stroke="rgba(153,246,228,0.22)"
-          strokeWidth="1"
-        />
-        {/* Glowing gold-jade inner fracture edge */}
-        <polyline
-          points="196,82 176,118 192,146 182,192 160,184 134,214 88,232"
-          fill="none"
-          stroke={`url(#${uid}-vein)`}
-          strokeWidth="2.2"
-          strokeLinejoin="round"
-        />
-      </g>
+      {/* Right Pure Monolith Half (cleanly parted 10px so light dances through the crack) */}
+      <path
+        d="M208 86 C202 110 192 140 206 172 C226 218 190 264 208 314 A114 114 0 0 0 208 86 Z"
+        fill={`url(#${uid}-discR)`}
+        stroke="rgba(253,230,138,0.2)"
+        strokeWidth="1"
+      />
 
-      {/* Right Fractured Vessel Half (drifted slightly outward so light breathes through) */}
-      <g>
-        <path
-          d="M214 86 L194 122 L210 150 L200 198 L234 218 L244 264 L214 316 A118 118 0 0 0 214 86 Z"
-          fill={`url(#${uid}-shardR)`}
-          stroke="rgba(253,230,138,0.24)"
-          strokeWidth="1"
-        />
-        <polyline
-          points="214,86 194,122 210,150 200,198 234,218 244,264 214,316"
-          fill="none"
-          stroke={`url(#${uid}-vein)`}
-          strokeWidth="2.2"
-          strokeLinejoin="round"
-        />
-      </g>
+      {/* Single Iconic Flowing S-Curve Luminous Crack (Clean, Sculptural, Dancing) */}
+      <path
+        d="M202 74 C194 106 184 138 200 172 C220 218 184 266 202 326"
+        fill="none"
+        stroke={`url(#${uid}-slash)`}
+        strokeWidth="3.2"
+        strokeLinecap="round"
+      />
+      <path
+        className="anim-kintsugi"
+        d="M202 74 C194 106 184 138 200 172 C220 218 184 266 202 326"
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+        opacity="0.88"
+      />
 
-      {/* Lower-Left Fractured Vessel Base */}
-      <g>
-        <path
-          d="M96 248 L142 230 L168 202 L192 214 L220 232 L228 272 L198 318 A118 118 0 0 1 96 248 Z"
-          fill={`url(#${uid}-shardL)`}
-          stroke="rgba(94,234,212,0.18)"
-          strokeWidth="1"
-        />
-        <polyline
-          points="96,248 142,230 168,202 192,214 220,232 228,272 198,318"
-          fill="none"
-          stroke={`url(#${uid}-vein)`}
-          strokeWidth="1.9"
-          strokeLinejoin="round"
-        />
-      </g>
+      {/* Single quiet resonant halo around the luminous heart of the fissure */}
+      <circle cx="204" cy="196" r="3.5" fill="#fffbeb" />
 
-      {/* Ethereal Dancing Calligraphic Light Ribbons weaving gracefully through the cracks ("之舞") */}
-      <g className="anim-silk-a" fill="none" strokeLinecap="round">
-        <path
-          d="M54 294 C118 278 150 218 198 198 C252 174 282 118 354 106"
-          stroke={`url(#${uid}-ribbon)`}
-          strokeWidth="4.5"
-        />
-        <path
-          d="M62 288 C126 268 158 210 202 194 C252 172 288 122 346 114"
-          stroke="#fef9c3"
-          strokeWidth="1.1"
-          opacity="0.72"
-        />
-      </g>
-      <g className="anim-silk-b" fill="none" strokeLinecap="round">
-        <path
-          className="anim-kintsugi"
-          d="M114 96 C158 142 184 188 202 204 C228 228 266 266 322 298"
-          stroke={`url(#${uid}-vein)`}
-          strokeWidth="1.8"
-          opacity="0.82"
-        />
-      </g>
-
-      {/* Levitating Porcelain Shards dancing in weightless choreography */}
-      <g className="anim-firefly-a">
-        <polygon points="104,114 124,102 118,128" fill="#163038" stroke="#99f6e4" strokeWidth="1" />
-        <polygon points="306,252 326,244 316,272" fill="#132a32" stroke="#fde68a" strokeWidth="1" />
-      </g>
-      <g className="anim-firefly-b">
-        <polygon points="286,86 306,78 298,104" fill="#1a3842" stroke="#fef08a" strokeWidth="1" />
-        <polygon points="74,294 94,284 86,310" fill="#12272f" stroke="#5eead4" strokeWidth="0.9" />
-      </g>
-
-      {/* Luminous intersection core spark */}
-      <circle className="anim-kintsugi-spark" cx="198" cy="198" r="5" fill="#fffbeb" />
-      <circle cx="198" cy="198" r="14" fill="none" stroke="rgba(254,243,199,0.55)" strokeWidth="0.9" />
-
-      {/* Unified Archival Micro-Typography */}
       <text x="32" y="44" fontFamily="ui-monospace, monospace" fontSize="8.5" fill="rgba(153,246,228,0.56)" letterSpacing="2.8">{indexLabel} · WORLD MUSIC</text>
       <text x="366" y="372" textAnchor="end" fontFamily="ui-monospace, monospace" fontSize="8.5" fill="rgba(253,230,138,0.48)" letterSpacing="2.4">DANCE OF CRACKS</text>
     </svg>
@@ -1268,7 +1258,7 @@ export default function SongArtwork({ song, index = 0 }) {
   /* Signature bespoke artworks mapped to existing tracks */
   if (title === "不畏风雨") return <RainCover uid={uid} indexLabel={indexLabel} />
   if (title === "Right Where I'm Posed To Be") return <MarlboroCover uid={uid} indexLabel={indexLabel} />
-  if (title === "Broken Forever") return <KintsugiPearCover uid={uid} indexLabel={indexLabel} />
+  if (title === "Broken Forever") return <BrokenHourglassCover uid={uid} indexLabel={indexLabel} />
   if (title === "西西弗斯是幸福的" || title === "西西弗斯幸福") return <SisyphusSlopeCover uid={uid} indexLabel={indexLabel} />
   if (title === "白昼将尽") return <DyingLightCover uid={uid} indexLabel={indexLabel} />
   if (title === "葬花吟") return <BuriedBlossomCover uid={uid} indexLabel={indexLabel} />
