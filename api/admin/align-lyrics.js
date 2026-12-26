@@ -1,3 +1,7 @@
+export const config = {
+  maxDuration: 60,
+}
+
 function auth(req) {
   const header = req.headers.authorization || ""
   const token = header.startsWith("Bearer ") ? header.slice(7) : ""
@@ -10,7 +14,6 @@ function normalizeLyrics(rawLyrics = "") {
     .map((l) => l.trim())
     .filter(Boolean)
     .map((line) => {
-      // Strip existing LRC [mm:ss.xx] or leading numeric seconds if user re-aligns
       const lrcStripped = line.replace(/^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*/, "")
       return lrcStripped.replace(/^\d+(?:\.\d+)?\s+/, "").trim()
     })
@@ -28,12 +31,20 @@ export default async function handler(req, res) {
     })
   }
 
-  const { audioUrl, rawLyrics, includeBilingual = false } = req.body || {}
+  const {
+    audioUrl,
+    rawLyrics = "",
+    mode = "align", // "align" (preserve exact lines) | "complete" (transcribe missing parts + full calibration)
+    songTitle = "",
+    duration = 0,
+    includeBilingual = false,
+  } = req.body || {}
+
   if (!audioUrl) return res.status(400).json({ error: "请先上传 MP3 音频文件后再执行 AI 对齐" })
 
   const cleanLines = normalizeLyrics(rawLyrics)
-  if (cleanLines.length === 0) {
-    return res.status(400).json({ error: "请先输入至少一行纯文本歌词" })
+  if (mode === "align" && cleanLines.length === 0) {
+    return res.status(400).json({ error: "纯对齐模式需要先输入歌词，或切换为「AI 听歌补全并校准」模式" })
   }
 
   try {
@@ -51,21 +62,45 @@ export default async function handler(req, res) {
 
     const base64Audio = Buffer.from(arrayBuffer).toString("base64")
 
-    // 2. Ask Gemini 2.5 Flash to align each lyric line to its exact vocal entrance timestamp
     const bilingualInstruction = includeBilingual
-      ? `If a lyric line is NOT already bilingual (does not contain " / " or " | ") and is in Japanese, English, French, or another foreign language, append " / " followed by a poetic, concise Simplified Chinese translation. If a line is already Chinese or already bilingual, keep its exact text.`
-      : `Preserve the exact text of every lyric line without changing or translating any words.`
+      ? `For any lyric line sung in English, Japanese, French, or another non-Chinese language that is NOT already bilingual (no " / " or " | "), format it as "<original sung line> / <concise poetic Simplified Chinese translation>". If the song is already sung in Chinese, keep it in Chinese only (do not duplicate).`
+      : `Keep each line in its original sung language (or preserve existing "original / translation" bilingual formatting if already present).`
 
-    const prompt = [
-      "You are an expert music audio-to-lyrics forced alignment engineer.",
-      "Listen carefully to the entire attached song from 0.0 seconds to the end.",
-      "Align every single lyric line below to the exact start timestamp (in seconds, decimal with 1 decimal place, e.g. 14.2) when the vocalist begins singing that line.",
-      "Timestamps MUST be strictly non-decreasing and reflect instrumental intros/interludes accurately.",
-      bilingualInstruction,
-      'Return ONLY a valid JSON object matching this exact schema: { "lyrics": [ { "time": 12.4, "text": "..." } ] }.',
-      "Here are the lyric lines in exact order:",
-      ...cleanLines.map((line, idx) => `${idx + 1}. ${line}`),
-    ].join("\n")
+    let prompt = ""
+    if (mode === "complete") {
+      prompt = [
+        "You are an expert music transcription and lyric-to-audio forced alignment engineer.",
+        songTitle ? `Song title: "${songTitle}"${duration ? ` (total duration ~${duration} seconds)` : ""}.` : "",
+        "Listen carefully to the ENTIRE attached song from 0.0 seconds all the way to the very end.",
+        cleanLines.length > 0
+          ? "The user provided partial or uncalibrated reference lyrics below. Keep accurate lines/phrasing from this reference, AND transcribe ALL missing verses, pre-choruses, repeated choruses, bridges, rap bars, and outros that are actually sung in the audio so the output is 100% complete from start to finish."
+          : "Transcribe EVERY sung lyric line cleanly from start to finish.",
+        "Assign each line the exact start timestamp in seconds (decimal with 1 decimal place, e.g. 14.2) when the vocalist begins singing that line.",
+        "If there is a long instrumental intro (>8s), you may optionally add a { \"time\": 0, \"text\": \"♪ 前奏 ♪\" } marker, and reflect instrumental interludes accurately in the gaps between vocal timestamps.",
+        "Timestamps MUST be strictly non-decreasing and cover the full vocal span of the song (never stop halfway!).",
+        bilingualInstruction,
+        'Return ONLY a valid JSON object matching this exact schema: { "lyrics": [ { "time": 12.4, "text": "..." } ] }.',
+        cleanLines.length > 0 ? "Existing reference lyrics (may be incomplete or have wrong timing):" : "",
+        ...cleanLines.map((line, idx) => `${idx + 1}. ${line}`),
+      ]
+        .filter(Boolean)
+        .join("\n")
+    } else {
+      prompt = [
+        "You are an expert music audio-to-lyrics forced alignment engineer.",
+        songTitle ? `Song title: "${songTitle}"${duration ? ` (total duration ~${duration} seconds)` : ""}.` : "",
+        "Listen carefully to the entire attached song from 0.0 seconds to the end.",
+        "Align every single lyric line below to the exact start timestamp (in seconds, decimal with 1 decimal place, e.g. 14.2) when the vocalist begins singing that line.",
+        "Timestamps MUST be strictly non-decreasing and reflect instrumental intros/interludes accurately.",
+        bilingualInstruction,
+        "Preserve the exact text of every lyric line without dropping or inventing lines.",
+        'Return ONLY a valid JSON object matching this exact schema: { "lyrics": [ { "time": 12.4, "text": "..." } ] }.',
+        "Here are the lyric lines in exact order:",
+        ...cleanLines.map((line, idx) => `${idx + 1}. ${line}`),
+      ]
+        .filter(Boolean)
+        .join("\n")
+    }
 
     const model = process.env.GEMINI_ALIGN_MODEL || "gemini-2.5-flash"
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`
@@ -114,7 +149,7 @@ export default async function handler(req, res) {
       }))
       .sort((a, b) => a.time - b.time)
 
-    return res.status(200).json({ lyrics: sanitized, model })
+    return res.status(200).json({ lyrics: sanitized, model, mode })
   } catch (err) {
     return res.status(500).json({ error: `自动对齐异常: ${err.message || "Unknown error"}` })
   }

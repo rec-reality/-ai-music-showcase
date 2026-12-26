@@ -514,12 +514,14 @@ export default function SongForm() {
             </div>
           </details>
 
-          {/* Step 5: Smart Lyric Studio (AI Align + Tap-to-Sync + LRC) */}
+          {/* Step 5: Smart Lyric Studio (AI Complete + Align + Tap-to-Sync + LRC) */}
           <LyricEditor
             lyrics={lyrics}
             onChange={setLyrics}
             previewAudioUrl={previewAudioUrl}
             ensureUploadedAudioUrl={ensureUploadedAudioUrl}
+            songTitle={form.title}
+            songDuration={Number(form.duration) || 0}
           />
 
           {/* Actions */}

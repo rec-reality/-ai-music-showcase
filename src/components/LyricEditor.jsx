@@ -59,6 +59,8 @@ export default function LyricEditor({
   onChange,
   previewAudioUrl = "",
   ensureUploadedAudioUrl,
+  songTitle = "",
+  songDuration = 0,
 }) {
   const [bulkText, setBulkText] = useState("")
   const [showBulk, setShowBulk] = useState(false)
@@ -166,7 +168,7 @@ export default function LyricEditor({
     e.target.value = ""
   }
 
-  async function handleAutoAlign() {
+  async function handleAutoAlign(mode = "align") {
     setAlignError("")
     setAlignNotice("")
 
@@ -174,8 +176,8 @@ export default function LyricEditor({
       ? bulkText.trim()
       : lyrics.map((l) => l.text).filter(Boolean).join("\n")
 
-    if (!rawSource) {
-      setAlignError("请先粘贴或输入纯文本歌词，再点击 AI 自动对齐")
+    if (mode === "align" && !rawSource) {
+      setAlignError("请先粘贴歌词，或直接点击「✨ AI 听歌补全并校准」从音频自动识别完整歌词")
       return
     }
 
@@ -195,6 +197,9 @@ export default function LyricEditor({
         body: JSON.stringify({
           audioUrl: publicUrl,
           rawLyrics: rawSource,
+          mode,
+          songTitle,
+          duration: songDuration,
           includeBilingual,
         }),
       })
@@ -206,7 +211,11 @@ export default function LyricEditor({
       onChange(data.lyrics || [])
       setBulkText("")
       setShowBulk(false)
-      setAlignNotice(`已完成 AI 对齐（${data.lyrics?.length || 0} 行 · ${data.model || "Gemini"}），可使用下方微调条复核`)
+      setAlignNotice(
+        mode === "complete"
+          ? `已完成 AI 听歌补全与全曲校准（共 ${data.lyrics?.length || 0} 行 · ${data.model || "Gemini"}），请点底部「保存并发布」入库`
+          : `已完成 AI 精确对齐（${data.lyrics?.length || 0} 行 · ${data.model || "Gemini"}），可使用下方微调条复核`
+      )
     } catch (err) {
       setAlignError(err.message || "AI 自动对齐失败")
     } finally {
@@ -244,28 +253,33 @@ export default function LyricEditor({
 
       {/* AI Auto-Align Action Strip */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/[0.07]">
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
-            onClick={handleAutoAlign}
+            onClick={() => handleAutoAlign("complete")}
             disabled={aligning}
             className="px-3.5 py-1.5 rounded-lg bg-white text-black text-xs font-semibold hover:bg-white/90 disabled:opacity-40 transition cursor-pointer"
           >
-            {aligning ? "正在听歌对齐中..." : "✨ AI 自动对齐时间轴"}
+            {aligning ? "正在听歌处理中..." : "✨ AI 听歌补全并校准"}
           </button>
-          <label className="flex items-center gap-1.5 text-[11px] text-white/60 cursor-pointer select-none">
+          <button
+            type="button"
+            onClick={() => handleAutoAlign("align")}
+            disabled={aligning}
+            className="px-3 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-white/85 text-xs font-medium disabled:opacity-40 transition cursor-pointer"
+          >
+            仅对齐现有歌词
+          </button>
+          <label className="flex items-center gap-1.5 text-[11px] text-white/60 cursor-pointer select-none ml-1">
             <input
               type="checkbox"
               checked={includeBilingual}
               onChange={(e) => setIncludeBilingual(e.target.checked)}
               className="rounded border-white/25 bg-transparent accent-white"
             />
-            外语歌词顺手补中文双语
+            外语顺手补中文双语
           </label>
         </div>
-        <span className="font-mono-num text-[10px] text-white/35">
-          Gemini Free Tier / 免费打点双模式
-        </span>
       </div>
 
       {alignNotice && (

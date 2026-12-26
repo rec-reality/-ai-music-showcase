@@ -1,6 +1,11 @@
 {
   "buildCommand": "vite build",
   "outputDirectory": "dist",
+  "functions": {
+    "api/admin/align-lyrics.js": {
+      "maxDuration": 60
+    }
+  },
   "rewrites": [
     { "source": "/api/admin/songs/([^/]+)", "destination": "/api/admin/songs/single?id=$1" },
     { "source": "/(.*)", "destination": "/index.html" }
