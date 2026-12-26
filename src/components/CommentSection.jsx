@@ -68,11 +68,11 @@ export default function CommentSection({ songId, comments = [], onAddComment }) 
             onChange={(e) => setName(e.target.value)}
             placeholder="昵称（选填）"
             maxLength={20}
-            className="flex-1 px-3.5 py-2 bg-white/[0.05] border border-white/[0.12] rounded-xl text-white/90 text-xs placeholder:text-white/40 focus:outline-none focus:border-white/35 transition-colors"
+            className="flex-1 px-3.5 py-2 bg-white/[0.06] border border-white/[0.14] rounded-xl text-white/95 text-xs placeholder:text-white/55 focus:outline-none focus:border-white/40 transition-colors"
           />
           <span
             className={`font-mono-num text-[10px] shrink-0 ${
-              text.length >= 260 ? "text-amber-300" : "text-white/45"
+              text.length >= 260 ? "text-amber-300" : "text-white/55"
             }`}
           >
             {text.length} / 300
@@ -85,7 +85,7 @@ export default function CommentSection({ songId, comments = [], onAddComment }) 
             onChange={(e) => setText(e.target.value)}
             placeholder="写下你的听感..."
             maxLength={300}
-            className="flex-1 px-3.5 py-2 bg-white/[0.05] border border-white/[0.12] rounded-xl text-white/90 text-xs placeholder:text-white/40 focus:outline-none focus:border-white/35 transition-colors"
+            className="flex-1 px-3.5 py-2 bg-white/[0.06] border border-white/[0.14] rounded-xl text-white/95 text-xs placeholder:text-white/55 focus:outline-none focus:border-white/40 transition-colors"
           />
           <button
             type="submit"

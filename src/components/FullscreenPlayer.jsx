@@ -384,20 +384,20 @@ export default function FullscreenPlayer() {
               {/* Top Silkscreen Header */}
               <div className="relative z-10 flex items-center justify-between px-1 mb-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-black italic tracking-[0.14em] opacity-90" style={{ fontFamily: "var(--font-display)" }}>
+                  <span className="text-[13px] font-black italic tracking-[0.14em] opacity-92" style={{ fontFamily: "var(--font-display)" }}>
                     WALKMAN
                   </span>
-                  <span className="font-mono-num text-[9px] tracking-[0.14em] opacity-45 uppercase">TPS-AI</span>
+                  <span className="font-mono-num text-[9px] tracking-[0.14em] opacity-68 uppercase">TPS-AI</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span
                     className="w-1.5 h-1.5 rounded-full transition-all duration-300"
                     style={{
-                      background: isPlaying ? theme.accent : "#888",
+                      background: isPlaying ? theme.accent : "#787880",
                       boxShadow: isPlaying ? `0 0 10px ${theme.accent}` : "none",
                     }}
                   />
-                  <span className="font-mono-num text-[9px] tracking-[0.16em] opacity-55">
+                  <span className="font-mono-num text-[9px] tracking-[0.16em] opacity-74 font-medium">
                     {isPlaying ? "PLAYING" : "PAUSED"}
                   </span>
                 </div>
@@ -514,10 +514,10 @@ export default function FullscreenPlayer() {
 
               {/* Engraved Track Plaque */}
               <div className="relative z-10 mt-3.5 text-center px-2">
-                <h2 className="text-base sm:text-lg font-semibold tracking-tight truncate">
+                <h2 title={currentSong.title} className="text-base sm:text-lg font-semibold tracking-tight truncate">
                   {currentSong.title}
                 </h2>
-                <p className="font-mono-num text-[10px] tracking-[0.16em] uppercase opacity-50 mt-0.5 truncate">
+                <p className="font-mono-num text-[10px] tracking-[0.16em] uppercase opacity-68 mt-0.5 truncate">
                   {currentSong.artist} · {currentSong.genre}
                 </p>
               </div>

@@ -385,7 +385,7 @@ function MainView() {
 }
 
 function PublicSite() {
-  const { songs, loading, error, refetch, toggleLike, addComment } = useSongs()
+  const { songs, loading, error, refetch, toggleLike, addComment, updateSongDuration } = useSongs()
 
   if (loading) return <LoadingSpinner text="正在加载声音档案..." />
   if (error) {
@@ -405,7 +405,12 @@ function PublicSite() {
   }
 
   return (
-    <PlayerProvider songs={songs} toggleLike={toggleLike} addComment={addComment}>
+    <PlayerProvider
+      songs={songs}
+      toggleLike={toggleLike}
+      addComment={addComment}
+      onDurationDetected={updateSongDuration}
+    >
       <MainView />
     </PlayerProvider>
   )

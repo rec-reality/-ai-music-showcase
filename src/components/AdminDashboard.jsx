@@ -238,7 +238,7 @@ export default function AdminDashboard() {
     () =>
       songs.filter((s) => {
         const real = realDurations[s.id]
-        return real > 0 && Math.abs(real - (Number(s.duration) || 0)) >= 3
+        return real > 0 && Math.abs(real - (Number(s.duration) || 0)) >= 1
       }),
     [songs, realDurations]
   )
@@ -299,7 +299,7 @@ export default function AdminDashboard() {
 
     const finalDuration = alignData.detectedDuration || effectiveDur
     const updatePayload = { lyrics: alignData.lyrics }
-    if (finalDuration > 5 && Math.abs(finalDuration - (Number(song.duration) || 0)) >= 2) {
+    if (finalDuration > 5 && Math.abs(finalDuration - (Number(song.duration) || 0)) >= 1) {
       updatePayload.duration = finalDuration
     }
 
@@ -557,7 +557,7 @@ export default function AdminDashboard() {
                     </div>
                     <p className="font-mono-num text-white/35 text-[11px] truncate mt-1">
                       {song.artist} · {song.genre} ·{" "}
-                      {realDurations[song.id] && Math.abs(realDurations[song.id] - (Number(song.duration) || 0)) >= 3 ? (
+                      {realDurations[song.id] && Math.abs(realDurations[song.id] - (Number(song.duration) || 0)) >= 1 ? (
                         <span className="text-sky-300">
                           真实时长 {formatDuration(realDurations[song.id])}（库中误记为 {formatDuration(song.duration)}）
                         </span>

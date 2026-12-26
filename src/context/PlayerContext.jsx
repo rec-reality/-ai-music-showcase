@@ -5,7 +5,7 @@ const PlayerContext = createContext(null)
 const SHUFFLE_HISTORY_MAX = 30
 const FINISH_STORAGE_KEY = "audioverse_walkman_finish"
 
-export function PlayerProvider({ children, songs = [], toggleLike, addComment }) {
+export function PlayerProvider({ children, songs = [], toggleLike, addComment, onDurationDetected }) {
   const [currentIndex, setCurrentIndex] = useState(-1)
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
@@ -28,10 +28,12 @@ export function PlayerProvider({ children, songs = [], toggleLike, addComment })
   const audioRef = useRef(null)
   const currentIndexRef = useRef(currentIndex)
   const songsRef = useRef(songs)
+  const onDurationDetectedRef = useRef(onDurationDetected)
 
   useEffect(() => { playModeRef.current = playMode }, [playMode])
   useEffect(() => { currentIndexRef.current = currentIndex }, [currentIndex])
   useEffect(() => { songsRef.current = songs }, [songs])
+  useEffect(() => { onDurationDetectedRef.current = onDurationDetected }, [onDurationDetected])
 
   const currentSong = currentIndex >= 0 ? songs[currentIndex] : null
 
@@ -170,6 +172,10 @@ export function PlayerProvider({ children, songs = [], toggleLike, addComment })
     const onLoadedMetadata = () => {
       if (Number.isFinite(audio.duration) && audio.duration > 0) {
         setDuration(audio.duration)
+        const activeSong = songsRef.current[currentIndexRef.current]
+        if (activeSong?.id) {
+          onDurationDetectedRef.current?.(activeSong.id, audio.duration)
+        }
       }
     }
     const onEnded = () => {

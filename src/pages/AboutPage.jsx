@@ -217,7 +217,7 @@ export default function AboutPage() {
                 onChange={(e) => setWishName(e.target.value)}
                 placeholder="你的署名（选填）"
                 maxLength={24}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.09] text-xs text-white/85 placeholder:text-white/25 focus:outline-none focus:border-white/30 transition"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/[0.12] text-xs text-white/95 placeholder:text-white/55 focus:outline-none focus:border-white/40 transition"
               />
               <textarea
                 rows={4}
@@ -226,11 +226,11 @@ export default function AboutPage() {
                 placeholder="写下你想听被谱成歌的诗篇、主题或深夜此刻的感受..."
                 maxLength={240}
                 required
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.11] text-xs text-white/90 placeholder:text-white/40 focus:outline-none focus:border-white/35 transition resize-none leading-relaxed"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/[0.12] text-xs text-white/95 placeholder:text-white/55 focus:outline-none focus:border-white/40 transition resize-none leading-relaxed"
               />
               <div className="flex items-center justify-between text-[10px] font-mono-num px-0.5">
-                <span className="text-white/42">署名最多 24 字 · 许愿内容最多 240 字</span>
-                <span className={wishText.length >= 210 ? "text-amber-300" : "text-white/50"}>
+                <span className="text-white/55">署名最多 24 字 · 许愿内容最多 240 字</span>
+                <span className={wishText.length >= 210 ? "text-amber-300" : "text-white/60"}>
                   {wishText.length} / 240
                 </span>
               </div>

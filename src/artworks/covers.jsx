@@ -85,8 +85,8 @@ function RainCover({ uid, indexLabel }) {
       <path d="M200 106 C276 108 322 154 328 208" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
       <path d="M200 106 C174 118 158 158 154 208 M200 106 C226 118 242 158 246 208" fill="none" stroke="rgba(255,255,255,0.26)" strokeWidth="0.9" />
       <circle cx="200" cy="100" r="4.2" fill="#edf2ff" />
-      <text x="34" y="46" fontFamily="ui-monospace, monospace" fontSize="9" fill="rgba(255,255,255,0.42)" letterSpacing="3">{indexLabel} · FOLK</text>
-      <text x="364" y="46" textAnchor="end" fontSize="10" fill="rgba(255,255,255,0.36)" letterSpacing="3">雨ニモマケズ</text>
+      <text x="34" y="46" fontFamily="ui-monospace, monospace" fontSize="9" fill="rgba(255,255,255,0.62)" letterSpacing="3">{indexLabel} · FOLK</text>
+      <text x="364" y="46" textAnchor="end" fontSize="10" fill="rgba(255,255,255,0.58)" letterSpacing="3">雨ニモマケズ</text>
     </svg>
   )
 }
@@ -136,8 +136,8 @@ function MarlboroCover({ uid, indexLabel }) {
         <text x="83" y="217" textAnchor="middle" fontFamily="ui-monospace, monospace" fontSize="7.5" fontWeight="700" fill="#2a1604" letterSpacing="2.4">EAST COAST ARCHIVE</text>
         <rect x="0.75" y="0.75" width="164.5" height="254.5" rx="4.5" fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="1" />
       </g>
-      <text x="28" y="376" fontFamily="ui-monospace, monospace" fontSize="8.5" fill="rgba(255,255,255,0.38)" letterSpacing="2.5">{indexLabel} · BOOM-BAP</text>
-      <text x="372" y="376" textAnchor="end" fontFamily="ui-monospace, monospace" fontSize="8.5" fill="rgba(240,207,123,0.55)" letterSpacing="2">SIDE A</text>
+      <text x="28" y="376" fontFamily="ui-monospace, monospace" fontSize="8.5" fill="rgba(255,255,255,0.6)" letterSpacing="2.5">{indexLabel} · BOOM-BAP</text>
+      <text x="372" y="376" textAnchor="end" fontFamily="ui-monospace, monospace" fontSize="8.5" fill="rgba(240,207,123,0.72)" letterSpacing="2">SIDE A</text>
     </svg>
   )
 }
@@ -1235,8 +1235,8 @@ function ZenPineHutCover({ uid, indexLabel }) {
         <circle className="anim-firefly-a" cx="222" cy="144" r="1.8" opacity="0.7" />
         <circle className="anim-firefly-b" cx="118" cy="228" r="1.9" opacity="0.65" />
       </g>
-      <text x="32" y="44" fontFamily="ui-monospace, monospace" fontSize="8.5" fill="rgba(253,230,138,0.52)" letterSpacing="2.8">{indexLabel} · ZEN PINE</text>
-      <text x="366" y="44" textAnchor="end" fontSize="9.5" fill="rgba(253,230,138,0.38)" letterSpacing="3">松林ノ小屋</text>
+      <text x="32" y="44" fontFamily="ui-monospace, monospace" fontSize="8.5" fill="rgba(253,230,138,0.68)" letterSpacing="2.8">{indexLabel} · ZEN PINE</text>
+      <text x="366" y="44" textAnchor="end" fontSize="9.5" fill="rgba(253,230,138,0.58)" letterSpacing="3">松林ノ小屋</text>
     </svg>
   )
 }

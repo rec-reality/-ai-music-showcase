@@ -7,7 +7,7 @@ const OFFLINE_SONGS = [
     title: "白昼将尽",
     artist: "LINING&SUNO AI",
     genre: "诗意摇滚",
-    duration: 280,
+    duration: 288,
     audio: "/music/bai-zhou-jiang-jin.mp3",
     cover: "from-amber-500 via-orange-400 to-red-300",
     color: "#e07020",
@@ -505,5 +505,22 @@ export default function useSongs() {
     }
   }, [fetchSongs])
 
-  return { songs, loading, error, refetch: fetchSongs, toggleLike, addComment }
+  const updateSongDuration = useCallback((songId, realSeconds) => {
+    const rounded = Math.round(Number(realSeconds) || 0)
+    if (!songId || rounded <= 1) return
+    setSongs((prev) => {
+      let changed = false
+      const next = prev.map((s) => {
+        if (s.id === songId && Math.abs((Number(s.duration) || 0) - rounded) >= 1) {
+          changed = true
+          return { ...s, duration: rounded }
+        }
+        return s
+      })
+      if (changed) writeCachedSongs(next)
+      return changed ? next : prev
+    })
+  }, [])
+
+  return { songs, loading, error, refetch: fetchSongs, toggleLike, addComment, updateSongDuration }
 }

@@ -218,7 +218,10 @@ export default function MusicCard({ song, index }) {
                 style={{ background: theme.accent, boxShadow: `0 0 8px ${theme.accent}` }}
               />
             )}
-            <h3 className="text-[14px] sm:text-[15px] font-medium text-white/95 truncate group-hover:text-white transition">
+            <h3
+              title={song.title}
+              className="text-[14px] sm:text-[15px] font-medium text-white/95 truncate group-hover:text-white transition"
+            >
               {song.title}
             </h3>
           </div>

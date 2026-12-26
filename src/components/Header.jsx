@@ -217,10 +217,13 @@ export default function Header() {
                     <span>TODAY&apos;S TAPE · 今日一盘</span>
                   )}
                 </div>
-                <div className="text-sm font-medium text-white/95 truncate mt-0.5 max-w-[160px] sm:max-w-[210px]">
+                <div
+                  title={displaySong.title}
+                  className="text-sm font-medium text-white/95 truncate mt-0.5 max-w-[160px] sm:max-w-[210px]"
+                >
                   {displaySong.title}
                 </div>
-                <div className="text-[11px] text-white/45 truncate mt-0.5">
+                <div className="text-[11px] text-white/60 truncate mt-0.5">
                   {displaySong.genre} · {displaySong.artist}
                 </div>
               </div>

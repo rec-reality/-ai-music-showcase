@@ -92,10 +92,13 @@ export default function PlayerBar() {
               <SongArtwork song={currentSong} index={currentIndex} />
             </div>
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-medium text-white truncate max-w-[110px] sm:max-w-[155px]">
+              <div
+                title={currentSong.title}
+                className="text-xs sm:text-sm font-medium text-white truncate max-w-[110px] sm:max-w-[155px]"
+              >
                 {currentSong.title}
               </div>
-              <div className="font-mono-num text-[10px] sm:text-[11px] text-white/45 truncate max-w-[110px] sm:max-w-[155px]">
+              <div className="font-mono-num text-[10px] sm:text-[11px] text-white/60 truncate max-w-[110px] sm:max-w-[155px]">
                 {currentSong.genre}
               </div>
             </div>
