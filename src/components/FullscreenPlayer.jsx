@@ -195,10 +195,34 @@ export default function FullscreenPlayer() {
           <span className="tracking-widest uppercase font-mono-num">GALLERY</span>
         </button>
 
-        <div className="hidden md:flex items-center gap-3 font-mono-num text-[11px] tracking-[0.2em] text-white/50">
-          <span>TRACK {String(currentIndex + 1).padStart(2, "0")} / {String(songs.length).padStart(2, "0")}</span>
-          <span>·</span>
-          <span>{currentSong.genre}</span>
+        <div className="hidden md:flex items-center gap-1.5 px-2 py-1 rounded-full bg-black/25 border border-white/[0.08] backdrop-blur-md font-mono-num text-[11px] tracking-[0.18em] text-white/60">
+          <button
+            type="button"
+            onClick={prev}
+            className="w-6 h-6 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/12 transition cursor-pointer"
+            title="上一首 ([)"
+            aria-label="上一首"
+          >
+            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
+            </svg>
+          </button>
+          <span className="px-1.5">
+            TRACK {String(currentIndex + 1).padStart(2, "0")} / {String(songs.length).padStart(2, "0")}
+          </span>
+          <span className="text-white/25">·</span>
+          <span className="px-1 text-white/50">{currentSong.genre}</span>
+          <button
+            type="button"
+            onClick={next}
+            className="w-6 h-6 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/12 transition cursor-pointer"
+            title="下一首 (])"
+            aria-label="下一首"
+          >
+            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+            </svg>
+          </button>
         </div>
 
         <div className="flex items-center gap-2">
@@ -491,20 +515,47 @@ export default function FullscreenPlayer() {
                 <p className="font-mono-num text-[10px] text-white/45 truncate">{currentSong.genre}</p>
               </div>
             </div>
-            <button
-              onClick={togglePlay}
-              className="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center shrink-0 cursor-pointer"
-            >
-              {isPlaying ? (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={prev}
+                className="w-8 h-8 rounded-full bg-white/[0.08] hover:bg-white/15 text-white/80 flex items-center justify-center cursor-pointer"
+                title="上一首"
+                aria-label="上一首"
+              >
                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+                  <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
                 </svg>
-              ) : (
-                <svg className="w-3.5 h-3.5 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M8 5.14v14l11-7-11-7z" />
+              </button>
+              <button
+                type="button"
+                onClick={togglePlay}
+                className="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center cursor-pointer"
+                title={isPlaying ? "暂停" : "播放"}
+                aria-label={isPlaying ? "暂停" : "播放"}
+              >
+                {isPlaying ? (
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+                  </svg>
+                ) : (
+                  <svg className="w-3.5 h-3.5 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M8 5.14v14l11-7-11-7z" />
+                  </svg>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={next}
+                className="w-8 h-8 rounded-full bg-white/[0.08] hover:bg-white/15 text-white/80 flex items-center justify-center cursor-pointer"
+                title="下一首"
+                aria-label="下一首"
+              >
+                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
                 </svg>
-              )}
-            </button>
+              </button>
+            </div>
           </div>
 
           {/* TAB 1: SPATIAL BILINGUAL LYRICS */}
@@ -642,9 +693,35 @@ export default function FullscreenPlayer() {
         </div>
       </div>
 
-      {/* MINIMAL BOTTOM WAVEFORM SCRUBBER BAR (Zero duplicate Play buttons, Zero native blue slider!) */}
+      {/* MINIMAL BOTTOM WAVEFORM SCRUBBER BAR */}
       <div className="relative z-20 px-4 sm:px-10 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))] max-w-6xl w-full mx-auto shrink-0">
-        <div className="flex items-center gap-3 sm:gap-5 px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-2xl bg-black/30 backdrop-blur-xl border border-white/[0.08]">
+        <div className="flex items-center gap-2.5 sm:gap-4 px-3 sm:px-5 py-2.5 sm:py-3 rounded-2xl bg-black/30 backdrop-blur-xl border border-white/[0.08]">
+          {/* Quick Prev / Next Track Controls */}
+          <div className="flex items-center gap-1 pr-2 border-r border-white/10 shrink-0">
+            <button
+              type="button"
+              onClick={prev}
+              className="w-7 h-7 rounded-full flex items-center justify-center text-white/65 hover:text-white hover:bg-white/12 transition cursor-pointer"
+              title="上一首 ([)"
+              aria-label="上一首"
+            >
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={next}
+              className="w-7 h-7 rounded-full flex items-center justify-center text-white/65 hover:text-white hover:bg-white/12 transition cursor-pointer"
+              title="下一首 (])"
+              aria-label="下一首"
+            >
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+              </svg>
+            </button>
+          </div>
+
           <span className="font-mono-num text-[11px] sm:text-xs text-white/75 w-9 sm:w-10 text-right shrink-0">
             {fmt(currentTime)}
           </span>

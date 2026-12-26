@@ -52,6 +52,7 @@ export function PlayerProvider({ children, songs = [], toggleLike, addComment })
       audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {})
       return
     }
+    currentIndexRef.current = index
     setCurrentIndex(index)
     setCurrentTime(0)
     setDuration(list[index]?.duration || 0)
@@ -275,10 +276,18 @@ export function PlayerProvider({ children, songs = [], toggleLike, addComment })
         }
       } else if (e.code === "ArrowRight" && currentIndexRef.current >= 0) {
         e.preventDefault()
-        seek((audioRef.current?.currentTime || 0) + 5)
+        if (e.shiftKey) next()
+        else seek((audioRef.current?.currentTime || 0) + 5)
       } else if (e.code === "ArrowLeft" && currentIndexRef.current >= 0) {
         e.preventDefault()
-        seek((audioRef.current?.currentTime || 0) - 5)
+        if (e.shiftKey) prev()
+        else seek((audioRef.current?.currentTime || 0) - 5)
+      } else if (e.key === "]" && currentIndexRef.current >= 0) {
+        e.preventDefault()
+        next()
+      } else if (e.key === "[" && currentIndexRef.current >= 0) {
+        e.preventDefault()
+        prev()
       } else if (e.key?.toLowerCase() === "m" && currentIndexRef.current >= 0) {
         toggleMute()
       } else if (e.code === "Escape" && isFullscreen) {
@@ -287,7 +296,7 @@ export function PlayerProvider({ children, songs = [], toggleLike, addComment })
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [togglePlay, seek, toggleMute, isFullscreen, closeFullscreen])
+  }, [togglePlay, seek, next, prev, toggleMute, isFullscreen, closeFullscreen])
 
   return (
     <PlayerContext.Provider value={{

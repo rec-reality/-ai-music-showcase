@@ -12,11 +12,28 @@ const NAV_ITEMS = [
 
 export default function Header() {
   const { pathname } = useLocation()
-  const { songs = [], currentSong, isPlaying, openFullscreen, startRadio } = usePlayer()
-  const featuredIndex = songs.findIndex((s) => s.title === "不畏风雨")
-  const spotlightIdx = featuredIndex >= 0 ? featuredIndex : 0
-  const spotlightSong = songs[spotlightIdx]
-  const activeTheme = getSongTheme(currentSong || spotlightSong)
+  const {
+    songs = [],
+    currentSong,
+    currentIndex,
+    isPlaying,
+    togglePlay,
+    openFullscreen,
+    startRadio,
+  } = usePlayer()
+
+  // Daily rotating pick (avoids duplicating Card #1 when songs.length > 1)
+  const dailyIdx = (() => {
+    if (songs.length <= 1) return 0
+    const now = new Date()
+    const daySeed = now.getFullYear() * 372 + now.getMonth() * 31 + now.getDate()
+    return 1 + (daySeed % (songs.length - 1))
+  })()
+
+  const isLive = Boolean(currentSong && currentIndex >= 0)
+  const displaySong = isLive ? currentSong : songs[dailyIdx]
+  const displayIdx = isLive ? currentIndex : dailyIdx
+  const activeTheme = getSongTheme(displaySong)
 
   const isHome = pathname === "/"
 
@@ -164,33 +181,63 @@ export default function Header() {
             </p>
           </div>
 
-          {spotlightSong && (
-            <div className="flex items-center gap-3.5 p-2.5 pr-4 rounded-2xl border border-white/[0.08] bg-white/[0.025] backdrop-blur-md self-start lg:self-end max-w-full">
+          {displaySong && (
+            <div
+              className="flex items-center gap-3.5 p-2.5 pr-4 rounded-2xl border backdrop-blur-md self-start lg:self-end max-w-full transition-colors duration-500"
+              style={{
+                borderColor: isLive && isPlaying ? `${activeTheme.accent}44` : "rgba(255,255,255,0.08)",
+                background: isLive ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.025)",
+              }}
+            >
               <div
-                onClick={() => openFullscreen(spotlightIdx)}
+                onClick={() => openFullscreen(displayIdx)}
                 className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden border border-white/10 shrink-0 cursor-pointer"
+                title="进入 Walkman 全屏舞台"
               >
-                <SongArtwork song={spotlightSong} index={spotlightIdx} />
+                <SongArtwork song={displaySong} index={displayIdx} />
               </div>
-              <div className="min-w-0">
-                <div className="font-mono-num text-[10px] tracking-[0.18em] uppercase text-white/40">
-                  EDITOR&apos;S TAPE · SIDE A
+              <div
+                onClick={() => openFullscreen(displayIdx)}
+                className="min-w-0 cursor-pointer"
+                title="进入 Walkman 全屏舞台"
+              >
+                <div className="font-mono-num text-[10px] tracking-[0.18em] uppercase text-white/45 flex items-center gap-1.5">
+                  {isLive ? (
+                    <>
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${isPlaying ? "animate-pulse" : ""}`}
+                        style={{
+                          background: isPlaying ? activeTheme.accent : "rgba(255,255,255,0.4)",
+                          boxShadow: isPlaying ? `0 0 8px ${activeTheme.accent}` : "none",
+                        }}
+                      />
+                      <span>{isPlaying ? "NOW PLAYING · 正在播放" : "PAUSED · 已暂停"}</span>
+                    </>
+                  ) : (
+                    <span>TODAY&apos;S TAPE · 今日一盘</span>
+                  )}
                 </div>
-                <div className="text-sm font-medium text-white/95 truncate mt-0.5 max-w-[160px] sm:max-w-[200px]">
-                  {spotlightSong.title}
+                <div className="text-sm font-medium text-white/95 truncate mt-0.5 max-w-[160px] sm:max-w-[210px]">
+                  {displaySong.title}
                 </div>
                 <div className="text-[11px] text-white/45 truncate mt-0.5">
-                  {spotlightSong.genre} · {spotlightSong.artist}
+                  {displaySong.genre} · {displaySong.artist}
                 </div>
               </div>
               <button
-                onClick={() => openFullscreen(spotlightIdx)}
+                onClick={() => (isLive ? togglePlay() : openFullscreen(displayIdx))}
                 className="ml-1.5 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white text-black hover:scale-105 active:scale-95 transition-transform flex items-center justify-center shrink-0 cursor-pointer"
-                title="播放主打磁带并进入 Walkman 舞台"
+                title={isLive ? (isPlaying ? "暂停播放" : "继续播放") : "播放今日推荐并进入 Walkman"}
               >
-                <svg className="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M8 5.14v14l11-7-11-7z" />
-                </svg>
+                {isLive && isPlaying ? (
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+                  </svg>
+                ) : (
+                  <svg className="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M8 5.14v14l11-7-11-7z" />
+                  </svg>
+                )}
               </button>
             </div>
           )}
