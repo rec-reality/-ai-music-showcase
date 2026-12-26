@@ -263,11 +263,19 @@ export default function FullscreenPlayer() {
 
         {/* LEFT COLUMN: TACTILE INDUSTRIAL WALKMAN TPS-AI */}
         <div
-          className={`lg:col-span-5 flex-col items-center justify-center ${
+          className={`relative lg:col-span-5 flex-col items-center justify-center ${
             mobileMode === "walkman" ? "flex" : "hidden lg:flex"
           }`}
         >
-          <div className={`walkman-shell finish-${walkmanFinish} w-[288px] sm:w-[330px] p-4 sm:p-5 select-none`}>
+          {/* Soft sculptural Backlight Rim Aura separating Walkman chassis in 3D relief */}
+          <div
+            className="pointer-events-none absolute w-[320px] h-[360px] rounded-full blur-[90px] transition-all duration-700"
+            style={{
+              background: `radial-gradient(circle, ${theme.accent} 0%, ${theme.orb1} 55%, transparent 75%)`,
+              opacity: isPlaying ? 0.34 : 0.2,
+            }}
+          />
+          <div className={`walkman-shell finish-${walkmanFinish} relative z-10 w-[288px] sm:w-[330px] p-4 sm:p-5 select-none`}>
             {/* Corner screw details */}
             <span className="absolute top-3 left-3 w-1.5 h-1.5 rounded-full bg-black/15" />
             <span className="absolute top-3 right-3 w-1.5 h-1.5 rounded-full bg-black/15" />
@@ -456,10 +464,12 @@ export default function FullscreenPlayer() {
 
         {/* RIGHT COLUMN: SPATIAL DEPTH-OF-FIELD LYRICS / LINER NOTES / COMMENTS */}
         <div
-          className={`lg:col-span-7 h-full max-h-[68dvh] lg:max-h-[64vh] flex-col justify-center min-h-0 ${
+          className={`relative lg:col-span-7 h-full max-h-[68dvh] lg:max-h-[64vh] lg:pl-8 flex-col justify-center min-h-0 ${
             mobileMode === "panel" ? "flex" : "hidden lg:flex"
           }`}
         >
+          {/* Delicate Swiss architectural vertical divider hairline on desktop */}
+          <div className="hidden lg:block pointer-events-none absolute left-0 top-[10%] bottom-[10%] w-px bg-gradient-to-b from-transparent via-white/12 to-transparent" />
           {/* Mobile compact header strip when viewing fullscreen lyrics/panel */}
           <div className="lg:hidden mb-3 flex items-center justify-between gap-3 px-3.5 py-2 rounded-2xl bg-white/[0.05] border border-white/[0.08] shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -510,8 +520,16 @@ export default function FullscreenPlayer() {
                           seek(line.time)
                           if (!isPlaying) togglePlay()
                         }}
-                        className={`lyric-line cursor-pointer ${stateClass}`}
+                        className={`lyric-line relative pl-4 cursor-pointer ${stateClass}`}
                       >
+                        <span
+                          className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full transition-opacity duration-500"
+                          style={{
+                            background: theme.accent,
+                            boxShadow: dist === 0 ? `0 0 10px ${theme.accent}` : "none",
+                            opacity: dist === 0 ? 0.95 : 0,
+                          }}
+                        />
                         <div className="text-xl sm:text-2xl font-medium tracking-tight text-white leading-snug">
                           {primary}
                         </div>

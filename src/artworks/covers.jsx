@@ -115,6 +115,7 @@ function MarlboroCover({ uid, indexLabel }) {
         </linearGradient>
       </defs>
       <rect width="400" height="400" fill={`url(#${uid}-bg)`} />
+      <rect x="20" y="20" width="360" height="360" fill="none" stroke="rgba(240,207,123,0.14)" strokeWidth="1" />
       <g stroke="rgba(255,255,255,0.06)" strokeWidth="1">
         <line x1="0" y1="80" x2="400" y2="80" /><line x1="0" y1="320" x2="400" y2="320" />
         <line x1="80" y1="0" x2="80" y2="400" /><line x1="320" y1="0" x2="320" y2="400" />
@@ -683,6 +684,7 @@ function ChronometerCover({ uid, indexLabel }) {
         </linearGradient>
       </defs>
       <rect width="400" height="400" fill={`url(#${uid}-bg)`} />
+      <rect x="20" y="20" width="360" height="360" fill="none" stroke="rgba(186,214,255,0.12)" strokeWidth="1" />
       <g stroke="rgba(147,197,253,0.1)" strokeWidth="0.8">
         <line x1="200" y1="24" x2="200" y2="376" />
         <line x1="24" y1="200" x2="376" y2="200" />
@@ -878,6 +880,7 @@ function LighthouseCover({ uid, indexLabel }) {
         </linearGradient>
       </defs>
       <rect width="400" height="400" fill={`url(#${uid}-sky)`} />
+      <rect x="20" y="20" width="360" height="360" fill="none" stroke="rgba(254,240,138,0.13)" strokeWidth="1" />
       <g className="anim-beacon">
         <polygon points="200,136 400,72 400,192" fill={`url(#${uid}-beam)`} />
         <polygon points="200,136 0,92 0,178" fill={`url(#${uid}-beamL)`} />
@@ -916,6 +919,7 @@ function WarBoltCover({ uid, indexLabel }) {
         </linearGradient>
       </defs>
       <rect width="400" height="400" fill={`url(#${uid}-bg)`} />
+      <rect x="20" y="20" width="360" height="360" fill="none" stroke="rgba(253,186,116,0.14)" strokeWidth="1" />
       <circle cx="200" cy="200" r="130" fill="none" stroke="rgba(251,146,60,0.22)" strokeWidth="1" />
       <circle cx="200" cy="200" r="102" fill="none" stroke="rgba(251,146,60,0.14)" strokeWidth="1" strokeDasharray="6 6" />
       <g className="anim-bolt">

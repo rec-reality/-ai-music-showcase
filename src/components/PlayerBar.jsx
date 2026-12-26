@@ -68,6 +68,11 @@ export default function PlayerBar() {
 
         {/* Floating Glass Dock Pill */}
         <div className="relative rounded-full glass-dock px-2.5 sm:px-3.5 py-2 flex items-center gap-2.5 sm:gap-3.5 overflow-hidden">
+          {/* Top 1px crystal accent rim shimmer */}
+          <div
+            className="pointer-events-none absolute inset-x-10 top-0 h-px opacity-65 transition-all duration-700"
+            style={{ background: `linear-gradient(90deg, transparent, ${theme.accent}, transparent)` }}
+          />
           <div
             className="pointer-events-none absolute inset-0 rounded-full opacity-25 transition-all duration-700"
             style={{ background: `radial-gradient(circle at 18% 50%, ${theme.orb1}, transparent 72%)` }}

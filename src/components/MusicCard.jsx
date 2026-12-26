@@ -125,7 +125,10 @@ export default function MusicCard({ song, index }) {
   }
 
   return (
-    <article className={`album-card group relative ${active ? "is-playing" : ""}`}>
+    <article
+      className={`album-card group relative ${active ? "is-playing" : ""} ${isCurrent ? "is-current" : ""}`}
+      style={{ "--card-glow": theme.orb1 }}
+    >
       {/* Desktop hover cassette-edge peek behind cover */}
       <div
         className="cassette-peek pointer-events-none absolute top-4 right-0 w-9 h-[calc(100%-82px)] rounded-r-xl border border-white/15 flex flex-col items-center justify-center gap-3 shadow-xl"
@@ -135,21 +138,19 @@ export default function MusicCard({ song, index }) {
         <span className="w-3.5 h-3.5 rounded-full bg-black/55 border border-white/25" />
       </div>
 
-      {/* 100% UNOCCLUDED PURE GALLERY ARTWORK COVER */}
+      {/* 100% UNOCCLUDED PURE GALLERY ARTWORK COVER (with vinyl top specular lip & dynamic hover spotlight) */}
       <div
         onClick={() => openFullscreen(index)}
-        className={`relative z-10 aspect-square rounded-2xl overflow-hidden border cursor-pointer bg-[#121216] transition-all duration-500 ${
-          isCurrent ? "border-white/35" : "border-white/[0.09] group-hover:border-white/20"
+        className={`cover-surface relative z-10 aspect-square rounded-2xl overflow-hidden border cursor-pointer bg-[#121216] ${
+          isCurrent ? "border-white/35" : "border-white/[0.1] group-hover:border-white/25"
         }`}
-        style={{
-          boxShadow: isCurrent
-            ? `0 22px 46px -14px ${theme.orb1}`
-            : "0 14px 32px -16px rgba(0,0,0,0.75)",
-        }}
+        style={isCurrent ? { borderColor: `${theme.accent}70` } : undefined}
       >
         <div className="w-full h-full transition-transform duration-700 ease-out group-hover:scale-[1.03]">
           <SongArtwork song={song} index={index} />
         </div>
+        {/* Delicate vinyl sleeve top glass sheen */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
 
         {/* Frosted-glass quick play trigger (bottom-right only) */}
         <button
@@ -172,12 +173,20 @@ export default function MusicCard({ song, index }) {
         </button>
       </div>
 
-      {/* GALLERY PLAQUE BELOW ARTWORK (Crisp contrast on every song, including white Mondrian & yellow Pear!) */}
+      {/* GALLERY PLAQUE BELOW ARTWORK (Crisp contrast on every song) */}
       <div className="mt-3 px-0.5 flex items-start justify-between gap-2">
         <div onClick={() => openFullscreen(index)} className="min-w-0 cursor-pointer flex-1">
-          <h3 className="text-[14px] sm:text-[15px] font-medium text-white/95 truncate group-hover:text-white transition">
-            {song.title}
-          </h3>
+          <div className="flex items-center gap-2 min-w-0">
+            {isCurrent && (
+              <span
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${active ? "animate-pulse" : ""}`}
+                style={{ background: theme.accent, boxShadow: `0 0 8px ${theme.accent}` }}
+              />
+            )}
+            <h3 className="text-[14px] sm:text-[15px] font-medium text-white/95 truncate group-hover:text-white transition">
+              {song.title}
+            </h3>
+          </div>
           <div className="mt-1 flex items-center gap-1.5 text-[11px] font-mono-num text-white/42 truncate">
             <span className="truncate">{song.genre}</span>
             <span className="opacity-50">·</span>

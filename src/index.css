@@ -175,9 +175,19 @@ input[type="range"]:hover::-webkit-slider-thumb {
 .album-card {
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.album-card .cover-surface {
+  box-shadow: 0 14px 32px -16px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: box-shadow 0.45s ease, border-color 0.35s ease;
+}
+.album-card.is-current .cover-surface {
+  box-shadow: 0 24px 52px -14px var(--card-glow, rgba(255, 255, 255, 0.25)), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
 @media (hover: hover) {
   .album-card:hover {
     transform: translateY(-4px);
+  }
+  .album-card:hover .cover-surface {
+    box-shadow: 0 24px 48px -14px var(--card-glow, rgba(255, 255, 255, 0.2)), inset 0 1px 0 rgba(255, 255, 255, 0.24);
   }
   .album-card .cassette-peek {
     transform: translateX(-16px) rotate(-1deg);

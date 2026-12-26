@@ -11,8 +11,14 @@ export default function Header() {
 
   return (
     <header className="relative z-10 max-w-7xl mx-auto px-5 sm:px-10">
+      {/* Subtle overhead gallery ceiling spotlight */}
+      <div
+        className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[780px] h-[260px] rounded-full blur-[110px] opacity-25"
+        style={{ background: "radial-gradient(ellipse at center, rgba(255,255,255,0.28) 0%, transparent 70%)" }}
+      />
+
       {/* Top Archival Navigation Strip */}
-      <div className="pt-6 pb-4 flex items-center justify-between border-b border-white/[0.06]">
+      <div className="relative pt-6 pb-4 flex items-center justify-between border-b border-white/[0.07]">
         <div className="flex items-center gap-3">
           <span className="w-2 h-2 rounded-full bg-white/85" />
           <span className="text-xs tracking-[0.28em] uppercase text-white/90 font-medium">
@@ -62,7 +68,7 @@ export default function Header() {
             NEURAL SOUND EXHIBITION · CURATED EDITION
           </p>
           <h1
-            className="text-4xl sm:text-6xl font-light tracking-[0.22em] text-white leading-none select-none"
+            className="text-4xl sm:text-6xl font-light tracking-[0.22em] leading-none select-none bg-gradient-to-b from-white via-white/95 to-white/55 bg-clip-text text-transparent"
             style={{ fontFamily: "var(--font-display)" }}
           >
             AUDIOVERSE
