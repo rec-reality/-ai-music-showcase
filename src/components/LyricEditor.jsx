@@ -113,6 +113,24 @@ export default function LyricEditor({
     onChange(shifted)
   }
 
+  function scaleAll(factor) {
+    const scaled = lyrics.map((l) => ({
+      ...l,
+      time: Math.max(0, Number(((Number(l.time) || 0) * factor).toFixed(1))),
+    }))
+    onChange(scaled)
+  }
+
+  function fitToDuration() {
+    if (!songDuration || songDuration <= 5 || lyrics.length === 0) return
+    const maxT = Math.max(0, ...lyrics.map((l) => Number(l.time) || 0))
+    if (maxT <= 0) return
+    const targetEnd = Math.max(5, songDuration - 4)
+    const factor = targetEnd / maxT
+    scaleAll(factor)
+    setAlignNotice(`已按比例适配全曲时长，末行调整至 ${fmt(targetEnd)}，请试听确认后保存`)
+  }
+
   const stampLineAtCurrent = useCallback((index) => {
     const t = Number((audioRef.current?.currentTime || curTime || 0).toFixed(1))
     const next = lyrics.map((l, i) => (i === index ? { ...l, time: t } : l))
@@ -241,17 +259,32 @@ export default function LyricEditor({
           </span>
           {lyrics.length > 0 && (() => {
             const maxT = Math.max(0, ...lyrics.map((l) => Number(l.time) || 0))
-            const incomplete = songDuration > 60 && maxT < songDuration * 0.65
+            const overshoot = songDuration > 10 && maxT >= songDuration - 0.5
+            const incomplete = !overshoot && songDuration > 60 && maxT < songDuration * 0.65
             return (
-              <span
-                className={`font-mono-num text-[10px] px-2 py-0.5 rounded-full border ${
-                  incomplete
-                    ? "bg-amber-400/15 text-amber-300 border-amber-400/25"
-                    : "bg-emerald-500/12 text-emerald-300 border-emerald-500/20"
-                }`}
-              >
-                覆盖至 {fmt(maxT)}{songDuration > 0 ? ` / ${fmt(songDuration)}` : ""}
-              </span>
+              <>
+                <span
+                  className={`font-mono-num text-[10px] px-2 py-0.5 rounded-full border ${
+                    overshoot
+                      ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+                      : incomplete
+                        ? "bg-amber-400/15 text-amber-300 border-amber-400/25"
+                        : "bg-emerald-500/12 text-emerald-300 border-emerald-500/20"
+                  }`}
+                >
+                  {overshoot ? "超出歌长 · " : "覆盖至 "}
+                  {fmt(maxT)}{songDuration > 0 ? ` / ${fmt(songDuration)}` : ""}
+                </span>
+                {overshoot && (
+                  <button
+                    type="button"
+                    onClick={fitToDuration}
+                    className="font-mono-num text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/30 transition cursor-pointer"
+                  >
+                    压缩适配歌长
+                  </button>
+                )}
+              </>
             )
           })()}
         </div>
@@ -350,9 +383,9 @@ export default function LyricEditor({
             </div>
 
             {lyrics.length > 0 && (
-              <div className="flex items-center gap-1 font-mono-num text-[10px]">
-                <span className="text-white/35 mr-1">全局微调:</span>
-                {[-0.5, -0.2, 0.2, 0.5].map((delta) => (
+              <div className="flex flex-wrap items-center gap-1 font-mono-num text-[10px]">
+                <span className="text-white/35 mr-1">平移:</span>
+                {[-2, -0.5, 0.5, 2].map((delta) => (
                   <button
                     key={delta}
                     type="button"
@@ -360,6 +393,21 @@ export default function LyricEditor({
                     className="px-2 py-0.5 rounded bg-white/[0.06] hover:bg-white/[0.14] text-white/75 transition cursor-pointer"
                   >
                     {delta > 0 ? `+${delta}s` : `${delta}s`}
+                  </button>
+                ))}
+                <span className="text-white/35 ml-2 mr-1">速率:</span>
+                {[
+                  { f: 0.96, label: "更快" },
+                  { f: 1.04, label: "更慢" },
+                ].map((opt) => (
+                  <button
+                    key={opt.f}
+                    type="button"
+                    onClick={() => scaleAll(opt.f)}
+                    className="px-2 py-0.5 rounded bg-white/[0.06] hover:bg-white/[0.14] text-white/75 transition cursor-pointer"
+                    title={`按 ×${opt.f} 比例缩放全部时间戳`}
+                  >
+                    {opt.label}
                   </button>
                 ))}
               </div>

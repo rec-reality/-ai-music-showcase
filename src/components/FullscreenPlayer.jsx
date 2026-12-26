@@ -515,7 +515,7 @@ export default function FullscreenPlayer() {
                   ref={lyricsScrollRef}
                   onWheel={() => { userScrollingUntilRef.current = Date.now() + 3200 }}
                   onTouchStart={() => { userScrollingUntilRef.current = Date.now() + 3200 }}
-                  className="lyrics-scroll relative h-full overflow-y-auto py-[20vh] pr-3 space-y-6"
+                  className="lyrics-scroll relative h-full overflow-y-auto pt-[22vh] pb-[48vh] pr-3 space-y-6"
                 >
                   {lyrics.map((line, i) => {
                     const dist = activeLyricIdx >= 0 ? Math.abs(i - activeLyricIdx) : 2

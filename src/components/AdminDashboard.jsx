@@ -59,6 +59,16 @@ function diagnoseLyrics(song) {
     }
   }
 
+  // Detect overshoot: timestamps reaching or exceeding song duration (song ends before lyrics finish!)
+  if (dur > 10 && maxTime >= dur - 0.5) {
+    return {
+      status: "uncalibrated",
+      label: "时间轴超出歌长",
+      detail: `${lyrics.length} 行 · 排至 ${formatDuration(maxTime)} / ${formatDuration(dur)}`,
+      needsFix: true,
+    }
+  }
+
   // Detect truncated / incomplete lyrics (ends before 65% of song duration or very few lines)
   if (dur > 60 && maxTime < dur * 0.65) {
     return {
