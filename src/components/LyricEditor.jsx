@@ -61,6 +61,7 @@ export default function LyricEditor({
   ensureUploadedAudioUrl,
   songTitle = "",
   songDuration = 0,
+  onDetectedDuration,
 }) {
   const [bulkText, setBulkText] = useState("")
   const [showBulk, setShowBulk] = useState(false)
@@ -73,8 +74,11 @@ export default function LyricEditor({
   const audioRef = useRef(null)
   const [isPlaying, setIsPlaying] = useState(false)
   const [curTime, setCurTime] = useState(0)
+  const [audioDuration, setAudioDuration] = useState(0)
   const [tapMode, setTapMode] = useState(false)
   const [tapCursor, setTapCursor] = useState(0)
+
+  const effectiveDuration = audioDuration > 1 ? audioDuration : Number(songDuration) || 0
 
   useEffect(() => {
     const audio = audioRef.current
@@ -82,15 +86,26 @@ export default function LyricEditor({
     const onTime = () => setCurTime(audio.currentTime)
     const onPlay = () => setIsPlaying(true)
     const onPause = () => setIsPlaying(false)
+    const onMeta = () => {
+      if (Number.isFinite(audio.duration) && audio.duration > 1) {
+        const real = Math.round(audio.duration)
+        setAudioDuration(real)
+        if (Math.abs(real - (Number(songDuration) || 0)) >= 2) {
+          onDetectedDuration?.(real)
+        }
+      }
+    }
     audio.addEventListener("timeupdate", onTime)
     audio.addEventListener("play", onPlay)
     audio.addEventListener("pause", onPause)
+    audio.addEventListener("loadedmetadata", onMeta)
     return () => {
       audio.removeEventListener("timeupdate", onTime)
       audio.removeEventListener("play", onPlay)
       audio.removeEventListener("pause", onPause)
+      audio.removeEventListener("loadedmetadata", onMeta)
     }
-  }, [previewAudioUrl])
+  }, [previewAudioUrl, songDuration, onDetectedDuration])
 
   function updateLine(index, field, value) {
     const next = lyrics.map((l, i) => (i === index ? { ...l, [field]: value } : l))
@@ -122,10 +137,10 @@ export default function LyricEditor({
   }
 
   function fitToDuration() {
-    if (!songDuration || songDuration <= 5 || lyrics.length === 0) return
+    if (!effectiveDuration || effectiveDuration <= 5 || lyrics.length === 0) return
     const maxT = Math.max(0, ...lyrics.map((l) => Number(l.time) || 0))
     if (maxT <= 0) return
-    const targetEnd = Math.max(5, songDuration - 4)
+    const targetEnd = Math.max(5, effectiveDuration - 4)
     const factor = targetEnd / maxT
     scaleAll(factor)
     setAlignNotice(`已按比例适配全曲时长，末行调整至 ${fmt(targetEnd)}，请试听确认后保存`)
@@ -217,13 +232,18 @@ export default function LyricEditor({
           rawLyrics: rawSource,
           mode,
           songTitle,
-          duration: songDuration,
+          duration: effectiveDuration,
           includeBilingual,
         }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         throw new Error(data.error || "AI 自动对齐失败")
+      }
+
+      if (data.detectedDuration > 5) {
+        setAudioDuration(data.detectedDuration)
+        onDetectedDuration?.(data.detectedDuration)
       }
 
       onChange(data.lyrics || [])
@@ -233,7 +253,8 @@ export default function LyricEditor({
         typeof data.maxTime === "number"
           ? data.maxTime
           : Math.max(0, ...(data.lyrics || []).map((l) => Number(l.time) || 0))
-      const covStr = songDuration > 0 ? ` · 覆盖至 ${fmt(maxT)} / ${fmt(songDuration)}` : ` · 覆盖至 ${fmt(maxT)}`
+      const displayDur = data.detectedDuration || effectiveDuration
+      const covStr = displayDur > 0 ? ` · 覆盖至 ${fmt(maxT)} / ${fmt(displayDur)}` : ` · 覆盖至 ${fmt(maxT)}`
       setAlignNotice(
         mode === "complete"
           ? `已完成 AI 听歌补全与全曲校准（共 ${data.lyrics?.length || 0} 行${covStr} · ${data.model || "Gemini"}${data.continued ? " · 已自动续写后半段" : ""}），请点底部「保存并发布」入库`
@@ -259,8 +280,8 @@ export default function LyricEditor({
           </span>
           {lyrics.length > 0 && (() => {
             const maxT = Math.max(0, ...lyrics.map((l) => Number(l.time) || 0))
-            const overshoot = songDuration > 10 && maxT >= songDuration - 0.5
-            const incomplete = !overshoot && songDuration > 60 && maxT < songDuration * 0.65
+            const overshoot = effectiveDuration > 10 && maxT >= effectiveDuration - 0.5
+            const incomplete = !overshoot && effectiveDuration > 60 && maxT < effectiveDuration * 0.65
             return (
               <>
                 <span
@@ -273,7 +294,7 @@ export default function LyricEditor({
                   }`}
                 >
                   {overshoot ? "超出歌长 · " : "覆盖至 "}
-                  {fmt(maxT)}{songDuration > 0 ? ` / ${fmt(songDuration)}` : ""}
+                  {fmt(maxT)}{effectiveDuration > 0 ? ` / ${fmt(effectiveDuration)}` : ""}
                 </span>
                 {overshoot && (
                   <button

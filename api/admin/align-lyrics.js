@@ -15,6 +15,69 @@ function fmtMMSS(sec) {
   return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`
 }
 
+/* Parse exact MP3 playback duration (CBR & VBR) directly from MPEG frame headers */
+function getMp3DurationSeconds(buf) {
+  if (!buf || buf.length < 16) return 0
+  let offset = 0
+
+  // Skip ID3v2 tag if present
+  if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) {
+    const size =
+      ((buf[6] & 0x7f) << 21) |
+      ((buf[7] & 0x7f) << 14) |
+      ((buf[8] & 0x7f) << 7) |
+      (buf[9] & 0x7f)
+    offset = 10 + size
+  }
+
+  const bitratesV1L3 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0]
+  const bitratesV2L3 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0]
+  const sampleRates = {
+    3: [44100, 48000, 32000], // MPEG 1
+    2: [22050, 24000, 16000], // MPEG 2
+    0: [11025, 12000, 8000],  // MPEG 2.5
+  }
+
+  let totalDuration = 0
+  let frames = 0
+  while (offset + 4 <= buf.length) {
+    if (buf[offset] !== 0xff || (buf[offset + 1] & 0xe0) !== 0xe0) {
+      offset++
+      continue
+    }
+    const b1 = buf[offset + 1]
+    const b2 = buf[offset + 2]
+    const version = (b1 >> 3) & 0x03
+    const layer = (b1 >> 1) & 0x03
+    const bitrateIdx = (b2 >> 4) & 0x0f
+    const sampleIdx = (b2 >> 2) & 0x03
+    const padding = (b2 >> 1) & 0x01
+
+    if (version === 1 || layer !== 1 || bitrateIdx === 0 || bitrateIdx === 15 || sampleIdx === 3) {
+      offset++
+      continue
+    }
+    const sr = sampleRates[version]?.[sampleIdx]
+    const br = (version === 3 ? bitratesV1L3[bitrateIdx] : bitratesV2L3[bitrateIdx]) * 1000
+    if (!sr || !br) {
+      offset++
+      continue
+    }
+
+    const samplesPerFrame = version === 3 ? 1152 : 576
+    const frameLen = Math.floor((samplesPerFrame / 8) * (br / sr)) + padding
+    if (frameLen < 24 || offset + frameLen > buf.length + 4) {
+      offset++
+      continue
+    }
+    totalDuration += samplesPerFrame / sr
+    frames++
+    offset += frameLen
+  }
+
+  return frames > 10 ? Number(totalDuration.toFixed(1)) : 0
+}
+
 function parseTimestampToSeconds(val) {
   if (typeof val === "number" && Number.isFinite(val)) {
     return Math.max(0, Number(val.toFixed(1)))
@@ -187,15 +250,18 @@ export default async function handler(req, res) {
       return res.status(413).json({ error: `音频文件过大 (${sizeMB.toFixed(1)} MB)，请压缩至 18MB 以内再进行云端对齐` })
     }
 
-    const base64Audio = Buffer.from(arrayBuffer).toString("base64")
+    const audioBuf = Buffer.from(arrayBuffer)
+    const parsedMp3Duration = getMp3DurationSeconds(audioBuf)
+    const effectiveDur = parsedMp3Duration > 5 ? parsedMp3Duration : durNum
+    const base64Audio = audioBuf.toString("base64")
 
     const bilingualInstruction = includeBilingual
       ? `For any lyric line sung in English, Japanese, French, or another non-Chinese language that is NOT already bilingual (no " / " or " | "), format it as "<original sung line> / <concise natural Simplified Chinese translation>". If the song is already sung in Chinese, keep it in Chinese only (do not duplicate).`
       : `Keep each line in its original sung language (or preserve existing "original / translation" bilingual formatting if already present).`
 
-    const durationHint = durNum > 0 ? `${fmtMMSS(durNum)} (${Math.round(durNum)} seconds)` : "the full audio length"
-    const upperBoundHint = durNum > 2
-      ? `STRICT BOUNDARY: Every single timestamp MUST be strictly less than ${fmtMMSS(durNum - 1)} (the song ends at ${fmtMMSS(durNum)}). NEVER drift slower than the real vocals or output any timestamp >= ${fmtMMSS(durNum)}!`
+    const durationHint = effectiveDur > 0 ? `${fmtMMSS(effectiveDur)} (${Math.round(effectiveDur)} seconds)` : "the full audio length"
+    const upperBoundHint = effectiveDur > 2
+      ? `STRICT BOUNDARY: Every single timestamp MUST be strictly less than ${fmtMMSS(effectiveDur - 1)} (the song ends at ${fmtMMSS(effectiveDur)}). NEVER drift slower than the real vocals or output any timestamp >= ${fmtMMSS(effectiveDur)}!`
       : "Match the real vocal timing accurately without drifting slower than the audio."
 
     let prompt = ""
@@ -203,7 +269,7 @@ export default async function handler(req, res) {
       prompt = [
         "You are an expert music transcription and audio-to-lyrics forced alignment engineer.",
         songTitle ? `Song title: "${songTitle}" | Total audio duration: ${durationHint}.` : `Total audio duration: ${durationHint}.`,
-        `CRITICAL REQUIREMENT: Listen carefully to the ENTIRE audio track from 00:00.0 all the way to ${durNum > 0 ? fmtMMSS(durNum) : "the very end"}.`,
+        `CRITICAL REQUIREMENT: Listen carefully to the ENTIRE audio track from 00:00.0 all the way to ${effectiveDur > 0 ? fmtMMSS(effectiveDur) : "the very end"}.`,
         "NEVER stop after the first verse or chorus! Transcribe EVERY SINGLE sung or rapped section across the entire song (all verses, pre-choruses, repeated choruses, rap bars, bridges, and outros) until the final vocal ends.",
         upperBoundHint,
         cleanLines.length > 0
@@ -222,7 +288,7 @@ export default async function handler(req, res) {
       prompt = [
         "You are an expert music audio-to-lyrics forced alignment engineer.",
         songTitle ? `Song title: "${songTitle}" | Total audio duration: ${durationHint}.` : `Total audio duration: ${durationHint}.`,
-        `Listen carefully to the ENTIRE attached song from 00:00.0 to ${durNum > 0 ? fmtMMSS(durNum) : "the very end"}.`,
+        `Listen carefully to the ENTIRE attached song from 00:00.0 to ${effectiveDur > 0 ? fmtMMSS(effectiveDur) : "the very end"}.`,
         upperBoundHint,
         'Align every single lyric line below to its exact vocal start time using "MM:SS.d" string format (e.g. "00:14.2", "01:06.5", "03:42.0").',
         "Timestamps MUST be strictly increasing and accurately reflect instrumental intros/interludes across the full track.",
@@ -257,7 +323,7 @@ export default async function handler(req, res) {
     const rawText1 = extractJsonText(pass1.payload)
     const parsed1 = JSON.parse(rawText1)
     const list1 = Array.isArray(parsed1?.lyrics) ? parsed1.lyrics : Array.isArray(parsed1) ? parsed1 : []
-    let result = sanitizeItems(list1, durNum)
+    let result = sanitizeItems(list1, effectiveDur)
 
     if (result.items.length === 0) {
       return res.status(500).json({ error: "模型未返回有效的时间轴结果，请重试" })
@@ -268,12 +334,12 @@ export default async function handler(req, res) {
     let continued = false
 
     // Pass 2A: Automatic drift-correction pass if timestamps drifted past the actual song end (> 104% of duration)
-    if (durNum > 10 && maxTime > durNum * 1.04) {
+    if (effectiveDur > 10 && maxTime > effectiveDur * 1.04) {
       const fixOvershootPrompt = [
         "You are fixing a music lyric alignment whose timestamps drifted too slow and went PAST the actual end of the audio.",
         songTitle ? `Song title: "${songTitle}" | EXACT total audio duration: ${durationHint}.` : `EXACT total audio duration: ${durationHint}.`,
-        `Your previous output reached ${fmtMMSS(maxTime)}, which is IMPOSSIBLE because the song ends at ${fmtMMSS(durNum)}.`,
-        `Re-listen carefully to the audio and re-align ALL lyric lines below accurately so EVERY timestamp matches the real singing moment and finishes strictly BEFORE ${fmtMMSS(Math.max(1, durNum - 1))}.`,
+        `Your previous output reached ${fmtMMSS(maxTime)}, which is IMPOSSIBLE because the song ends at ${fmtMMSS(effectiveDur)}.`,
+        `Re-listen carefully to the audio and re-align ALL lyric lines below accurately so EVERY timestamp matches the real singing moment and finishes strictly BEFORE ${fmtMMSS(Math.max(1, effectiveDur - 1))}.`,
         "Remove any hallucinated lines that are NOT actually sung in the audio.",
         'Return ONLY a valid JSON object matching this exact schema: { "lyrics": [ { "timestamp": "00:14.2", "text": "..." } ] }.',
         "Lyrics to re-align accurately:",
@@ -294,7 +360,7 @@ export default async function handler(req, res) {
           const rawTextFix = extractJsonText(passFix.payload)
           const parsedFix = JSON.parse(rawTextFix)
           const listFix = Array.isArray(parsedFix?.lyrics) ? parsedFix.lyrics : Array.isArray(parsedFix) ? parsedFix : []
-          const fixedRes = sanitizeItems(listFix, durNum)
+          const fixedRes = sanitizeItems(listFix, effectiveDur)
           if (fixedRes.items.length > 0 && fixedRes.rawMaxTime < maxTime) {
             sanitized = fixedRes.items
             maxTime = fixedRes.rawMaxTime
@@ -306,7 +372,7 @@ export default async function handler(req, res) {
     }
 
     // Pass 2B: Automatic continuation pass if a long song stopped early (< 65% of duration) in complete mode
-    if (mode === "complete" && durNum > 90 && maxTime < durNum * 0.65) {
+    if (mode === "complete" && effectiveDur > 90 && maxTime < effectiveDur * 0.65) {
       const tailContext = sanitized
         .slice(-6)
         .map((l) => `[${fmtMMSS(l.time)}] ${l.text}`)
@@ -315,11 +381,11 @@ export default async function handler(req, res) {
       const continuationPrompt = [
         "You are continuing a music lyric transcription and timestamp alignment task.",
         songTitle ? `Song title: "${songTitle}" | Total audio duration: ${durationHint}.` : `Total audio duration: ${durationHint}.`,
-        `The previous transcription stopped early at ${fmtMMSS(maxTime)}, while this song continues until ${fmtMMSS(durNum)}.`,
+        `The previous transcription stopped early at ${fmtMMSS(maxTime)}, while this song continues until ${fmtMMSS(effectiveDur)}.`,
         "Here are the last lines already transcribed (DO NOT repeat these):",
         tailContext,
-        `CRITICAL: Listen closely to the audio strictly AFTER ${fmtMMSS(maxTime)} up to ${fmtMMSS(Math.max(1, durNum - 1))}.`,
-        `Transcribe EVERY remaining sung or rapped lyric line strictly between ${fmtMMSS(maxTime)} and ${fmtMMSS(Math.max(1, durNum - 1))}. Do NOT invent lines if the rest of the track is purely instrumental.`,
+        `CRITICAL: Listen closely to the audio strictly AFTER ${fmtMMSS(maxTime)} up to ${fmtMMSS(Math.max(1, effectiveDur - 1))}.`,
+        `Transcribe EVERY remaining sung or rapped lyric line strictly between ${fmtMMSS(maxTime)} and ${fmtMMSS(Math.max(1, effectiveDur - 1))}. Do NOT invent lines if the rest of the track is purely instrumental.`,
         bilingualInstruction,
         'Return ONLY a valid JSON object matching this exact schema: { "lyrics": [ { "timestamp": "02:15.4", "text": "..." } ] }.',
       ].join("\n")
@@ -338,11 +404,11 @@ export default async function handler(req, res) {
           const rawText2 = extractJsonText(pass2.payload)
           const parsed2 = JSON.parse(rawText2)
           const list2 = Array.isArray(parsed2?.lyrics) ? parsed2.lyrics : Array.isArray(parsed2) ? parsed2 : []
-          const extra = sanitizeItems(list2, durNum).items.filter(
-            (item) => item.time > maxTime + 0.3 && (durNum <= 0 || item.time < durNum)
+          const extra = sanitizeItems(list2, effectiveDur).items.filter(
+            (item) => item.time > maxTime + 0.3 && (effectiveDur <= 0 || item.time < effectiveDur)
           )
           if (extra.length > 0) {
-            const merged = sanitizeItems([...sanitized, ...extra], durNum)
+            const merged = sanitizeItems([...sanitized, ...extra], effectiveDur)
             sanitized = merged.items
             maxTime = merged.rawMaxTime
             continued = true
@@ -354,29 +420,31 @@ export default async function handler(req, res) {
     }
 
     // Hard safety guard 1: refuse to silently overwrite with severe overshoot (> 106% of song duration)
-    if (durNum > 10 && maxTime > durNum * 1.06) {
+    if (effectiveDur > 10 && maxTime > effectiveDur * 1.06) {
       return res.status(422).json({
-        error: `AI (${pass1.model}) 时间轴漂移超出歌长（排到了 ${fmtMMSS(maxTime)} / 实际歌长 ${fmtMMSS(durNum)}），已自动拦截避免导致歌完歌词还没滚完。请重试一次，或进单曲编辑页用「压缩适配歌长」微调。`,
+        error: `AI (${pass1.model}) 时间轴漂移超出真实歌长（排到了 ${fmtMMSS(maxTime)} / 真实歌长 ${fmtMMSS(effectiveDur)}），已自动拦截避免导致歌完歌词还没滚完。请重试一次，或进单曲编辑页用「压缩适配歌长」微调。`,
         model: pass1.model,
         maxTime,
-        duration: durNum,
+        duration: effectiveDur,
+        detectedDuration: Math.round(effectiveDur),
       })
     }
 
     // Gently clamp tiny tail rounding so the last line always activates before audio finishes
-    if (durNum > 2 && maxTime >= durNum - 0.5) {
-      sanitized = clampMinorTailOverflow(sanitized, durNum)
+    if (effectiveDur > 2 && maxTime >= effectiveDur - 0.5) {
+      sanitized = clampMinorTailOverflow(sanitized, effectiveDur)
       maxTime = sanitized[sanitized.length - 1]?.time || maxTime
     }
 
     // Hard safety guard 2: refuse to silently overwrite with severely truncated lyrics
-    if (mode === "complete" && durNum > 90 && maxTime < durNum * 0.55) {
-      const pct = Math.round((maxTime / durNum) * 100)
+    if (mode === "complete" && effectiveDur > 90 && maxTime < effectiveDur * 0.55) {
+      const pct = Math.round((maxTime / effectiveDur) * 100)
       return res.status(422).json({
-        error: `AI (${pass1.model}) 仅识别到 ${fmtMMSS(maxTime)} / ${fmtMMSS(durNum)}（仅覆盖 ${pct}%），已自动拦截避免覆盖原歌词。请再点一次重试，或进入单曲编辑页查看。`,
+        error: `AI (${pass1.model}) 仅识别到 ${fmtMMSS(maxTime)} / ${fmtMMSS(effectiveDur)}（仅覆盖 ${pct}%），已自动拦截避免覆盖原歌词。请再点一次重试，或进入单曲编辑页查看。`,
         model: pass1.model,
         maxTime,
-        duration: durNum,
+        duration: effectiveDur,
+        detectedDuration: Math.round(effectiveDur),
       })
     }
 
@@ -385,6 +453,7 @@ export default async function handler(req, res) {
       model: pass1.model,
       mode,
       maxTime,
+      detectedDuration: Math.round(effectiveDur),
       continued,
     })
   } catch (err) {

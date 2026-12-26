@@ -522,6 +522,13 @@ export default function SongForm() {
             ensureUploadedAudioUrl={ensureUploadedAudioUrl}
             songTitle={form.title}
             songDuration={Number(form.duration) || 0}
+            onDetectedDuration={(realDur) => {
+              setForm((prev) =>
+                Math.abs(realDur - (Number(prev.duration) || 0)) >= 2
+                  ? { ...prev, duration: realDur }
+                  : prev
+              )
+            }}
           />
 
           {/* Actions */}

@@ -264,7 +264,7 @@ const OFFLINE_SONGS = [
     title: "我想成为这样的人",
     artist: "LINING&SUNO AI",
     genre: "世界音乐",
-    duration: 319,
+    duration: 228,
     audio: "/music/i-want-to-be-such-a-person.mp3",
     cover: "from-amber-500 via-orange-400 to-rose-400",
     color: "#f59e0b",

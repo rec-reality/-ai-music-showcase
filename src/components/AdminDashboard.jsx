@@ -12,10 +12,37 @@ function formatDuration(s) {
   return `${m}:${(sec % 60).toString().padStart(2, "0")}`
 }
 
+/* Lightweight browser probe for the real MP3 duration (downloads metadata headers only) */
+function probeAudioDuration(url) {
+  return new Promise((resolve) => {
+    if (!url) return resolve(0)
+    const audio = new Audio()
+    audio.preload = "metadata"
+    let done = false
+    const finish = (val) => {
+      if (done) return
+      done = true
+      audio.src = ""
+      resolve(val)
+    }
+    const timer = setTimeout(() => finish(0), 7000)
+    audio.onloadedmetadata = () => {
+      clearTimeout(timer)
+      const d = Number.isFinite(audio.duration) && audio.duration > 1 ? Math.round(audio.duration) : 0
+      finish(d)
+    }
+    audio.onerror = () => {
+      clearTimeout(timer)
+      finish(0)
+    }
+    audio.src = url
+  })
+}
+
 /* Diagnose lyric completeness & timestamp calibration health for each song */
-function diagnoseLyrics(song) {
+function diagnoseLyrics(song, effectiveDuration) {
   const lyrics = Array.isArray(song?.lyrics) ? song.lyrics : []
-  const dur = Number(song?.duration) || 0
+  const dur = Number(effectiveDuration || song?.duration) || 0
 
   if (lyrics.length === 0) {
     return { status: "missing", label: "缺少歌词", detail: "0 行", needsFix: true }
@@ -124,6 +151,7 @@ export default function AdminDashboard() {
   const [includeBilingual, setIncludeBilingual] = useState(true)
   const [fixingId, setFixingId] = useState(null)
   const [batchProgress, setBatchProgress] = useState("")
+  const [realDurations, setRealDurations] = useState({})
   const navigate = useNavigate()
 
   const fetchSongs = useCallback(async () => {
@@ -173,21 +201,81 @@ export default function AdminDashboard() {
     return () => { active = false }
   }, [navigate])
 
+  // Silently probe real MP3 durations in the browser so stale DB durations (e.g. 5:19 vs 3:48) are immediately caught
+  useEffect(() => {
+    if (!songs.length) return
+    let active = true
+    ;(async () => {
+      const entries = await Promise.all(
+        songs.map(async (s) => {
+          const url = getPublicAudioUrl(s.audio_path)
+          const d = await probeAudioDuration(url)
+          return [s.id, d]
+        })
+      )
+      if (!active) return
+      const next = {}
+      for (const [id, d] of entries) {
+        if (d > 0) next[id] = d
+      }
+      setRealDurations(next)
+    })()
+    return () => { active = false }
+  }, [songs])
+
   const healthMap = useMemo(() => {
     const map = {}
-    for (const s of songs) map[s.id] = diagnoseLyrics(s)
+    for (const s of songs) map[s.id] = diagnoseLyrics(s, realDurations[s.id] || s.duration)
     return map
-  }, [songs])
+  }, [songs, realDurations])
 
   const flaggedSongs = useMemo(
     () => songs.filter((s) => healthMap[s.id]?.needsFix),
     [songs, healthMap]
   )
 
+  const mismatchedDurationSongs = useMemo(
+    () =>
+      songs.filter((s) => {
+        const real = realDurations[s.id]
+        return real > 0 && Math.abs(real - (Number(s.duration) || 0)) >= 3
+      }),
+    [songs, realDurations]
+  )
+
+  async function handleSyncRealDurations() {
+    if (!mismatchedDurationSongs.length) return
+    setError("")
+    setNotice("")
+    setBatchProgress(`正在同步修正 ${mismatchedDurationSongs.length} 首歌曲的真实音频时长...`)
+    let fixed = 0
+    try {
+      for (const s of mismatchedDurationSongs) {
+        const real = realDurations[s.id]
+        const res = await fetch(`/api/admin/songs/${s.id}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${getToken()}`,
+          },
+          body: JSON.stringify({ duration: real }),
+        })
+        if (res.ok) fixed++
+      }
+      await fetchSongs()
+      setNotice(`已同步修正 ${fixed} 首歌曲的真实时长到数据库！`)
+    } catch (e) {
+      setError(`修正时长失败: ${e.message}`)
+    } finally {
+      setBatchProgress("")
+    }
+  }
+
   async function runAiFixForSong(song, mode = "complete") {
     const audioUrl = getPublicAudioUrl(song.audio_path)
     if (!audioUrl) throw new Error(`《${song.title}》缺少音频路径`)
 
+    const effectiveDur = realDurations[song.id] || (await probeAudioDuration(audioUrl)) || song.duration
     const rawLyrics = (song.lyrics || []).map((l) => l.text).filter(Boolean).join("\n")
     const alignRes = await fetch("/api/admin/align-lyrics", {
       method: "POST",
@@ -200,7 +288,7 @@ export default function AdminDashboard() {
         rawLyrics,
         mode,
         songTitle: song.title,
-        duration: song.duration,
+        duration: effectiveDur,
         includeBilingual,
       }),
     })
@@ -209,13 +297,19 @@ export default function AdminDashboard() {
       throw new Error(`《${song.title}》${alignData.error || "AI 对齐失败"}`)
     }
 
+    const finalDuration = alignData.detectedDuration || effectiveDur
+    const updatePayload = { lyrics: alignData.lyrics }
+    if (finalDuration > 5 && Math.abs(finalDuration - (Number(song.duration) || 0)) >= 2) {
+      updatePayload.duration = finalDuration
+    }
+
     const saveRes = await fetch(`/api/admin/songs/${song.id}`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${getToken()}`,
       },
-      body: JSON.stringify({ lyrics: alignData.lyrics }),
+      body: JSON.stringify(updatePayload),
     })
     if (!saveRes.ok) {
       const d = await saveRes.json().catch(() => ({}))
@@ -228,6 +322,8 @@ export default function AdminDashboard() {
         typeof alignData.maxTime === "number"
           ? alignData.maxTime
           : Math.max(0, ...(alignData.lyrics || []).map((l) => Number(l.time) || 0)),
+      duration: finalDuration,
+      durationCorrected: Boolean(updatePayload.duration),
       model: alignData.model || "Gemini",
       continued: Boolean(alignData.continued),
     }
@@ -239,11 +335,12 @@ export default function AdminDashboard() {
     setFixingId(song.id)
     try {
       const result = await runAiFixForSong(song, mode)
-      const cov = song.duration
-        ? ` · 覆盖至 ${formatDuration(result.maxTime)} / ${formatDuration(song.duration)}`
+      const cov = result.duration
+        ? ` · 覆盖至 ${formatDuration(result.maxTime)} / ${formatDuration(result.duration)}`
         : ` · 覆盖至 ${formatDuration(result.maxTime)}`
+      const durNote = result.durationCorrected ? ` · 已修正真实歌长 ${formatDuration(result.duration)}` : ""
       setNotice(
-        `《${song.title}》已完成 AI 听歌补全与时间轴校准（共 ${result.count} 行${cov} · ${result.model}${result.continued ? " · 自动续写后半段" : ""}，已自动保存）`
+        `《${song.title}》已完成 AI 听歌补全与时间轴校准（共 ${result.count} 行${cov}${durNote} · ${result.model}${result.continued ? " · 自动续写后半段" : ""}，已自动保存）`
       )
       await fetchSongs()
     } catch (e) {
@@ -374,6 +471,16 @@ export default function AdminDashboard() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {mismatchedDurationSongs.length > 0 && (
+                <button
+                  onClick={handleSyncRealDurations}
+                  disabled={busy}
+                  className="px-3 py-2 rounded-xl bg-sky-400/15 hover:bg-sky-400/25 border border-sky-400/30 text-sky-200 text-xs font-medium disabled:opacity-40 transition cursor-pointer"
+                  title="检测到部分歌曲数据库中记录的时长与实际 MP3 文件不符，点击一键同步修正"
+                >
+                  🔧 修正真实时长 ({mismatchedDurationSongs.length} 首)
+                </button>
+              )}
               {flaggedSongs.length > 0 && (
                 <button
                   onClick={() => handleBatchFixAll(flaggedSongs)}
@@ -449,7 +556,14 @@ export default function AdminDashboard() {
                       </span>
                     </div>
                     <p className="font-mono-num text-white/35 text-[11px] truncate mt-1">
-                      {song.artist} · {song.genre} · {formatDuration(song.duration)}
+                      {song.artist} · {song.genre} ·{" "}
+                      {realDurations[song.id] && Math.abs(realDurations[song.id] - (Number(song.duration) || 0)) >= 3 ? (
+                        <span className="text-sky-300">
+                          真实时长 {formatDuration(realDurations[song.id])}（库中误记为 {formatDuration(song.duration)}）
+                        </span>
+                      ) : (
+                        formatDuration(realDurations[song.id] || song.duration)
+                      )}
                     </p>
                   </div>
 
