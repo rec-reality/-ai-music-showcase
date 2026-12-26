@@ -102,35 +102,58 @@ export default async function handler(req, res) {
         .join("\n")
     }
 
-    const model = process.env.GEMINI_ALIGN_MODEL || "gemini-2.5-flash"
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`
+    const candidateModels = process.env.GEMINI_ALIGN_MODEL
+      ? [process.env.GEMINI_ALIGN_MODEL]
+      : ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-pro"]
 
-    const geminiRes = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: "user",
-            parts: [
-              { inline_data: { mime_type: contentType.split(";")[0], data: base64Audio } },
-              { text: prompt },
-            ],
+    let geminiRes = null
+    let usedModel = candidateModels[0]
+    let lastErrText = ""
+
+    for (const candidate of candidateModels) {
+      usedModel = candidate
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${candidate}:generateContent?key=${encodeURIComponent(apiKey)}`
+      const attempt = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: "user",
+              parts: [
+                { inline_data: { mime_type: contentType.split(";")[0], data: base64Audio } },
+                { text: prompt },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json",
           },
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-        },
-      }),
-    })
+        }),
+      })
 
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text().catch(() => "")
+      if (attempt.ok) {
+        geminiRes = attempt
+        break
+      }
+
+      lastErrText = await attempt.text().catch(() => "")
+      // Only fall back to next model if model is unavailable / 404
+      if (attempt.status !== 404) {
+        return res.status(502).json({
+          error: `Gemini 对齐请求失败 (${candidate} · HTTP ${attempt.status})：${lastErrText.slice(0, 220)}`,
+        })
+      }
+    }
+
+    if (!geminiRes) {
       return res.status(502).json({
-        error: `Gemini 对齐请求失败 (HTTP ${geminiRes.status})：${errText.slice(0, 200)}`,
+        error: `Gemini 模型不可用 (HTTP 404)：${lastErrText.slice(0, 220)}`,
       })
     }
+
+    const model = usedModel
 
     const payload = await geminiRes.json()
     const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || ""
