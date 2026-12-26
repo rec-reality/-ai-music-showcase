@@ -44,11 +44,9 @@ export default function FullscreenPlayer() {
   const reelAngleRef = useRef(0)
   const reelSpeedRef = useRef(0)
   const isPlayingRef = useRef(isPlaying)
-  const progressRef = useRef(0)
 
   const progress = duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0
   useEffect(() => { isPlayingRef.current = isPlaying }, [isPlaying])
-  useEffect(() => { progressRef.current = progress }, [progress])
 
   const lyrics = useMemo(() => {
     const raw = currentSong?.lyrics
@@ -129,11 +127,9 @@ export default function FullscreenPlayer() {
 
       if (reelSpeedRef.current > 0.15) {
         reelAngleRef.current = (reelAngleRef.current + reelSpeedRef.current * dt) % 360
-        const p = progressRef.current
-        const leftAng = reelAngleRef.current * (0.9 + p * 0.35)
-        const rightAng = reelAngleRef.current * (1.25 - p * 0.35)
-        leftReelRef.current?.setAttribute("transform", `translate(62,37) rotate(${leftAng.toFixed(1)})`)
-        rightReelRef.current?.setAttribute("transform", `translate(158,37) rotate(${rightAng.toFixed(1)})`)
+        const ang = reelAngleRef.current.toFixed(1)
+        leftReelRef.current?.setAttribute("transform", `translate(56,37) rotate(${ang})`)
+        rightReelRef.current?.setAttribute("transform", `translate(164,37) rotate(${ang})`)
       }
       rafId = requestAnimationFrame(tick)
     }
@@ -144,9 +140,8 @@ export default function FullscreenPlayer() {
 
   if (!isFullscreen || !currentSong) return null
 
-  const leftTapeR = +(29 - progress * 12.5).toFixed(2)
-  const rightTapeR = +(16.5 + progress * 12.5).toFixed(2)
   const tapeCounter = String(Math.floor(currentTime * 1.6)).padStart(3, "0")
+  const meterProgressX = +(94 + progress * 32).toFixed(2)
 
   const modeIdx = MODES.findIndex((m) => m.key === playMode)
   const mode = MODES[modeIdx >= 0 ? modeIdx : 0]
@@ -367,17 +362,30 @@ export default function FullscreenPlayer() {
                   </div>
                 </div>
 
-                {/* Transparent Magnetic Tape Window (Dynamic Tape Pack Radii!) */}
+                {/* Transparent Magnetic Tape Window (Strictly Symmetrical Precision Reels + Center Gauge) */}
                 <div className="relative mx-auto w-[86%] h-[64px] sm:h-[68px] rounded-[8px] bg-[#1a191b] border border-black/40 shadow-inner flex items-center justify-center overflow-hidden">
                   <svg viewBox="0 0 220 74" className="w-full h-full">
-                    <line x1="22" y1="62" x2="198" y2="62" stroke="#3b2820" strokeWidth="2.5" opacity="0.85" />
-                    <circle cx="62" cy="37" r={leftTapeR} fill="#2c1d17" stroke="#452f25" strokeWidth="1" />
-                    <circle cx="158" cy="37" r={rightTapeR} fill="#2c1d17" stroke="#452f25" strokeWidth="1" />
+                    {/* Magnetic Tape Ribbon & Symmetrical Guide Rollers (tangent cleanly at y=59.5) */}
+                    <line x1="22" y1="59.5" x2="198" y2="59.5" stroke="#452f25" strokeWidth="2.2" opacity="0.9" />
+                    <circle cx="22" cy="59.5" r="2.2" fill="#2c2a2e" stroke="rgba(255,255,255,0.2)" strokeWidth="0.75" />
+                    <circle cx="198" cy="59.5" r="2.2" fill="#2c2a2e" stroke="rgba(255,255,255,0.2)" strokeWidth="0.75" />
+
+                    {/* Symmetrical Left & Right Magnetic Tape Spools (cx=56 & cx=164, r=22.5) */}
+                    <g>
+                      <circle cx="56" cy="37" r="22.5" fill="#2b1e18" stroke="#4d362b" strokeWidth="1" />
+                      <circle cx="56" cy="37" r="19.5" fill="none" stroke="rgba(255,255,255,0.065)" strokeWidth="0.6" />
+                      <circle cx="56" cy="37" r="16.8" fill="none" stroke="rgba(255,255,255,0.055)" strokeWidth="0.6" />
+                    </g>
+                    <g>
+                      <circle cx="164" cy="37" r="22.5" fill="#2b1e18" stroke="#4d362b" strokeWidth="1" />
+                      <circle cx="164" cy="37" r="19.5" fill="none" stroke="rgba(255,255,255,0.065)" strokeWidth="0.6" />
+                      <circle cx="164" cy="37" r="16.8" fill="none" stroke="rgba(255,255,255,0.055)" strokeWidth="0.6" />
+                    </g>
 
                     {/* Left Rotating Hub */}
-                    <g ref={leftReelRef} transform="translate(62,37)">
-                      <circle r="13.5" fill="#eceae4" stroke="#888" strokeWidth="1" />
-                      <circle r="5.5" fill="#18181b" />
+                    <g ref={leftReelRef} transform="translate(56,37)">
+                      <circle r="13.5" fill="#eceae4" stroke="#8f8d88" strokeWidth="0.9" />
+                      <circle r="5.2" fill="#151518" />
                       <g fill="#18181b">
                         <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" />
                         <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" />
@@ -389,9 +397,9 @@ export default function FullscreenPlayer() {
                     </g>
 
                     {/* Right Rotating Hub */}
-                    <g ref={rightReelRef} transform="translate(158,37)">
-                      <circle r="13.5" fill="#eceae4" stroke="#888" strokeWidth="1" />
-                      <circle r="5.5" fill="#18181b" />
+                    <g ref={rightReelRef} transform="translate(164,37)">
+                      <circle r="13.5" fill="#eceae4" stroke="#8f8d88" strokeWidth="0.9" />
+                      <circle r="5.2" fill="#151518" />
                       <g fill="#18181b">
                         <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" />
                         <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" />
@@ -402,10 +410,20 @@ export default function FullscreenPlayer() {
                       </g>
                     </g>
 
-                    <line x1="98" y1="37" x2="122" y2="37" stroke="rgba(255,255,255,0.18)" strokeWidth="1" strokeDasharray="2 3" />
-                    <text x="110" y="30" textAnchor="middle" fill="rgba(255,255,255,0.55)" fontSize="7.5" fontFamily="ui-monospace, monospace">
+                    {/* Center Recessed Counter & Tape Progress Scale (strictly centered at x=110) */}
+                    <rect x="88" y="21" width="44" height="32" rx="4" fill="#121113" stroke="rgba(255,255,255,0.09)" strokeWidth="0.75" />
+                    <text x="110" y="34" textAnchor="middle" fill="rgba(255,255,255,0.68)" fontSize="7.5" letterSpacing="1.2" fontFamily="ui-monospace, monospace">
                       {tapeCounter}
                     </text>
+                    <line x1="94" y1="42" x2="126" y2="42" stroke="rgba(255,255,255,0.16)" strokeWidth="1.5" strokeLinecap="round" />
+                    <line x1="94" y1="42" x2={meterProgressX} y2="42" stroke={theme.accent} strokeWidth="1.5" strokeLinecap="round" />
+                    <g stroke="rgba(255,255,255,0.22)" strokeWidth="0.7">
+                      <line x1="94" y1="45" x2="94" y2="47.5" />
+                      <line x1="102" y1="45.5" x2="102" y2="47.5" />
+                      <line x1="110" y1="45" x2="110" y2="47.5" />
+                      <line x1="118" y1="45.5" x2="118" y2="47.5" />
+                      <line x1="126" y1="45" x2="126" y2="47.5" />
+                    </g>
                   </svg>
                 </div>
 
