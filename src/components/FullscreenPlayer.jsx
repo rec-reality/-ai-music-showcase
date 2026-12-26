@@ -38,12 +38,37 @@ export default function FullscreenPlayer() {
   const userScrollingUntilRef = useRef(0)
   const lastScrolledIdxRef = useRef(-1)
 
-  // Inertial reel physics refs (60fps without React re-renders)
+  // Inertial reel physics refs & 3D chassis tilt ref (60fps without React re-renders)
+  const walkmanRef = useRef(null)
   const leftReelRef = useRef(null)
   const rightReelRef = useRef(null)
   const reelAngleRef = useRef(0)
   const reelSpeedRef = useRef(0)
   const isPlayingRef = useRef(isPlaying)
+
+  const handleWalkmanPointerMove = (e) => {
+    if (e.pointerType !== "mouse") return
+    const el = walkmanRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const nx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width - 0.5) * 2))
+    const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height - 0.5) * 2))
+    el.classList.add("is-tilting")
+    el.style.setProperty("--rx", `${(-ny * 5.2).toFixed(2)}deg`)
+    el.style.setProperty("--ry", `${(nx * 5.8).toFixed(2)}deg`)
+    el.style.setProperty("--gx", `${(50 + nx * 32).toFixed(1)}%`)
+    el.style.setProperty("--gy", `${(45 + ny * 32).toFixed(1)}%`)
+  }
+
+  const handleWalkmanPointerLeave = () => {
+    const el = walkmanRef.current
+    if (!el) return
+    el.classList.remove("is-tilting")
+    el.style.setProperty("--rx", "0deg")
+    el.style.setProperty("--ry", "0deg")
+    el.style.setProperty("--gx", "32%")
+    el.style.setProperty("--gy", "20%")
+  }
 
   const progress = duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0
   useEffect(() => { isPlayingRef.current = isPlaying }, [isPlaying])
@@ -304,191 +329,220 @@ export default function FullscreenPlayer() {
               opacity: isPlaying ? 0.34 : 0.2,
             }}
           />
-          <div className={`walkman-shell finish-${walkmanFinish} relative z-10 w-[288px] sm:w-[330px] p-4 sm:p-5 select-none`}>
-            {/* Corner screw details */}
-            <span className="absolute top-3 left-3 w-1.5 h-1.5 rounded-full bg-black/15" />
-            <span className="absolute top-3 right-3 w-1.5 h-1.5 rounded-full bg-black/15" />
-            <span className="absolute bottom-3 left-3 w-1.5 h-1.5 rounded-full bg-black/15" />
-            <span className="absolute bottom-3 right-3 w-1.5 h-1.5 rounded-full bg-black/15" />
+          <div className="walkman-stage relative z-10">
+            <div
+              ref={walkmanRef}
+              onPointerMove={handleWalkmanPointerMove}
+              onPointerLeave={handleWalkmanPointerLeave}
+              className={`walkman-shell finish-${walkmanFinish} relative w-[288px] sm:w-[330px] p-4 sm:p-5 select-none`}
+            >
+              {/* Machined Top & Side Physical Hardware Silhouettes */}
+              <span className="hw-top-jack" aria-hidden="true" />
+              <span className="hw-top-latch" aria-hidden="true" />
+              <span className="hw-side-wheel" aria-hidden="true" />
+              <span className="hw-side-switch" aria-hidden="true" />
+              <span className="hw-left-lug" aria-hidden="true" />
 
-            {/* Top Silkscreen Header */}
-            <div className="flex items-center justify-between px-1 mb-3">
-              <div className="flex items-center gap-2">
-                <span className="text-[13px] font-black italic tracking-[0.14em] opacity-90" style={{ fontFamily: "var(--font-display)" }}>
-                  WALKMAN
-                </span>
-                <span className="font-mono-num text-[9px] tracking-[0.14em] opacity-45 uppercase">TPS-AI</span>
+              {/* Precision Machined Slotted Corner Screws */}
+              <span className="hw-screw top-3 left-3" aria-hidden="true" />
+              <span className="hw-screw top-3 right-3" aria-hidden="true" />
+              <span className="hw-screw bottom-3 left-3" aria-hidden="true" />
+              <span className="hw-screw bottom-3 right-3" aria-hidden="true" />
+
+              {/* Top Silkscreen Header */}
+              <div className="relative z-10 flex items-center justify-between px-1 mb-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-black italic tracking-[0.14em] opacity-90" style={{ fontFamily: "var(--font-display)" }}>
+                    WALKMAN
+                  </span>
+                  <span className="font-mono-num text-[9px] tracking-[0.14em] opacity-45 uppercase">TPS-AI</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className="w-1.5 h-1.5 rounded-full transition-all duration-300"
+                    style={{
+                      background: isPlaying ? theme.accent : "#888",
+                      boxShadow: isPlaying ? `0 0 10px ${theme.accent}` : "none",
+                    }}
+                  />
+                  <span className="font-mono-num text-[9px] tracking-[0.16em] opacity-55">
+                    {isPlaying ? "PLAYING" : "PAUSED"}
+                  </span>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                <span
-                  className="w-1.5 h-1.5 rounded-full transition-all duration-300"
-                  style={{
-                    background: isPlaying ? theme.accent : "#888",
-                    boxShadow: isPlaying ? `0 0 10px ${theme.accent}` : "none",
-                  }}
-                />
-                <span className="font-mono-num text-[9px] tracking-[0.16em] opacity-55">
-                  {isPlaying ? "PLAYING" : "PAUSED"}
-                </span>
-              </div>
-            </div>
 
-            {/* Recessed Acrylic Cassette Window */}
-            <div className="cassette-window aspect-[1.24/1] w-full bg-[#151518] p-2.5 flex items-center justify-center">
-              <div className="glass-sheen" />
+              {/* Deep Recessed Acrylic Cassette Window */}
+              <div className="cassette-window relative z-10 aspect-[1.24/1] w-full bg-[#121215] p-2.5 flex items-center justify-center">
+                <div className="glass-sheen" />
 
-              <div
-                key={currentSong.id}
-                className="tape-inserting relative w-full h-full rounded-[10px] p-2.5 flex flex-col justify-between shadow-lg transition-colors duration-500"
-                style={{ background: theme.tapeColor }}
-              >
-                {/* Cassette Label Strip */}
-                <div className="bg-[#faf8f2]/92 rounded-[5px] px-2.5 py-1.5 flex items-center justify-between shadow-sm">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mono-num text-[9px] font-bold px-1 rounded bg-black/85 text-white leading-tight">
-                        A
-                      </span>
-                      <span className="text-[11px] font-semibold text-neutral-900 truncate">
-                        {currentSong.title}
-                      </span>
+                <div
+                  key={currentSong.id}
+                  className="tape-inserting cassette-shell relative w-full h-full rounded-[10px] p-2.5 flex flex-col justify-between transition-colors duration-500"
+                  style={{ background: theme.tapeColor }}
+                >
+                  {/* Micro Cassette Cartridge Corner Screws */}
+                  <span className="pointer-events-none absolute top-1.5 left-1.5 w-1 h-1 rounded-full bg-black/35 shadow-[0_0.5px_0_rgba(255,255,255,0.22)]" />
+                  <span className="pointer-events-none absolute top-1.5 right-1.5 w-1 h-1 rounded-full bg-black/35 shadow-[0_0.5px_0_rgba(255,255,255,0.22)]" />
+                  <span className="pointer-events-none absolute bottom-1.5 left-1.5 w-1 h-1 rounded-full bg-black/35 shadow-[0_0.5px_0_rgba(255,255,255,0.22)]" />
+                  <span className="pointer-events-none absolute bottom-1.5 right-1.5 w-1 h-1 rounded-full bg-black/35 shadow-[0_0.5px_0_rgba(255,255,255,0.22)]" />
+
+                  {/* Cassette Label Strip */}
+                  <div className="bg-[#faf8f2]/92 rounded-[5px] px-2.5 py-1.5 flex items-center justify-between shadow-[0_2px_4px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.9)]">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono-num text-[9px] font-bold px-1 rounded bg-black/85 text-white leading-tight">
+                          A
+                        </span>
+                        <span className="text-[11px] font-semibold text-neutral-900 truncate">
+                          {currentSong.title}
+                        </span>
+                      </div>
+                      <div className="font-mono-num text-[8px] tracking-wider text-neutral-500 truncate mt-0.5">
+                        {currentSong.artist} · 60 MIN
+                      </div>
                     </div>
-                    <div className="font-mono-num text-[8px] tracking-wider text-neutral-500 truncate mt-0.5">
-                      {currentSong.artist} · 60 MIN
+                    <div className="w-6 h-6 rounded-[4px] overflow-hidden border border-black/15 shrink-0 ml-2">
+                      <SongArtwork song={currentSong} index={currentIndex} />
                     </div>
                   </div>
-                  <div className="w-6 h-6 rounded-[4px] overflow-hidden border border-black/15 shrink-0 ml-2">
-                    <SongArtwork song={currentSong} index={currentIndex} />
+
+                  {/* Transparent Magnetic Tape Window (Strictly Symmetrical Precision Reels + Center Gauge) */}
+                  <div className="relative mx-auto w-[86%] h-[64px] sm:h-[68px] rounded-[8px] bg-[#171618] border border-black/50 shadow-[inset_0_4px_10px_rgba(0,0,0,0.75),0_1px_0_rgba(255,255,255,0.16)] flex items-center justify-center overflow-hidden">
+                    <svg viewBox="0 0 220 74" className="w-full h-full">
+                      {/* Magnetic Tape Ribbon & Symmetrical Guide Rollers (tangent cleanly at y=59.5) */}
+                      <line x1="22" y1="59.5" x2="198" y2="59.5" stroke="#452f25" strokeWidth="2.2" opacity="0.9" />
+                      <circle cx="22" cy="59.5" r="2.2" fill="#2c2a2e" stroke="rgba(255,255,255,0.2)" strokeWidth="0.75" />
+                      <circle cx="198" cy="59.5" r="2.2" fill="#2c2a2e" stroke="rgba(255,255,255,0.2)" strokeWidth="0.75" />
+
+                      {/* Symmetrical Left & Right Magnetic Tape Spools (cx=56 & cx=164, r=22.5) */}
+                      <g>
+                        <circle cx="56" cy="37" r="22.5" fill="#2b1e18" stroke="#4d362b" strokeWidth="1" />
+                        <circle cx="56" cy="37" r="19.5" fill="none" stroke="rgba(255,255,255,0.065)" strokeWidth="0.6" />
+                        <circle cx="56" cy="37" r="16.8" fill="none" stroke="rgba(255,255,255,0.055)" strokeWidth="0.6" />
+                      </g>
+                      <g>
+                        <circle cx="164" cy="37" r="22.5" fill="#2b1e18" stroke="#4d362b" strokeWidth="1" />
+                        <circle cx="164" cy="37" r="19.5" fill="none" stroke="rgba(255,255,255,0.065)" strokeWidth="0.6" />
+                        <circle cx="164" cy="37" r="16.8" fill="none" stroke="rgba(255,255,255,0.055)" strokeWidth="0.6" />
+                      </g>
+
+                      {/* Left Rotating Hub */}
+                      <g ref={leftReelRef} transform="translate(56,37)">
+                        <circle r="13.5" fill="#eceae4" stroke="#8f8d88" strokeWidth="0.9" />
+                        <circle r="5.2" fill="#151518" />
+                        <g fill="#18181b">
+                          <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" />
+                          <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" />
+                          <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" transform="rotate(60)" />
+                          <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" transform="rotate(60)" />
+                          <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" transform="rotate(120)" />
+                          <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" transform="rotate(120)" />
+                        </g>
+                      </g>
+
+                      {/* Right Rotating Hub */}
+                      <g ref={rightReelRef} transform="translate(164,37)">
+                        <circle r="13.5" fill="#eceae4" stroke="#8f8d88" strokeWidth="0.9" />
+                        <circle r="5.2" fill="#151518" />
+                        <g fill="#18181b">
+                          <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" />
+                          <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" />
+                          <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" transform="rotate(60)" />
+                          <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" transform="rotate(60)" />
+                          <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" transform="rotate(120)" />
+                          <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" transform="rotate(120)" />
+                        </g>
+                      </g>
+
+                      {/* Center Recessed Counter & Tape Progress Scale (strictly centered at x=110) */}
+                      <rect x="88" y="21" width="44" height="32" rx="4" fill="#121113" stroke="rgba(255,255,255,0.09)" strokeWidth="0.75" />
+                      <text x="110" y="34" textAnchor="middle" fill="rgba(255,255,255,0.68)" fontSize="7.5" letterSpacing="1.2" fontFamily="ui-monospace, monospace">
+                        {tapeCounter}
+                      </text>
+                      <line x1="94" y1="42" x2="126" y2="42" stroke="rgba(255,255,255,0.16)" strokeWidth="1.5" strokeLinecap="round" />
+                      <line x1="94" y1="42" x2={meterProgressX} y2="42" stroke={theme.accent} strokeWidth="1.5" strokeLinecap="round" />
+                      <g stroke="rgba(255,255,255,0.22)" strokeWidth="0.7">
+                        <line x1="94" y1="45" x2="94" y2="47.5" />
+                        <line x1="102" y1="45.5" x2="102" y2="47.5" />
+                        <line x1="110" y1="45" x2="110" y2="47.5" />
+                        <line x1="118" y1="45.5" x2="118" y2="47.5" />
+                        <line x1="126" y1="45" x2="126" y2="47.5" />
+                      </g>
+                    </svg>
+                  </div>
+
+                  {/* Trapezoidal 3D Cassette Bottom Bridge */}
+                  <div className="cassette-bridge mx-auto w-[66%] h-4 bg-black/78 flex items-center justify-around px-5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-white/28 shadow-[inset_0_1px_1px_rgba(0,0,0,0.8)]" />
+                    <span className="w-6 h-1 rounded-full bg-white/22 shadow-[inset_0_1px_1px_rgba(0,0,0,0.8)]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-white/28 shadow-[inset_0_1px_1px_rgba(0,0,0,0.8)]" />
                   </div>
                 </div>
+              </div>
 
-                {/* Transparent Magnetic Tape Window (Strictly Symmetrical Precision Reels + Center Gauge) */}
-                <div className="relative mx-auto w-[86%] h-[64px] sm:h-[68px] rounded-[8px] bg-[#1a191b] border border-black/40 shadow-inner flex items-center justify-center overflow-hidden">
-                  <svg viewBox="0 0 220 74" className="w-full h-full">
-                    {/* Magnetic Tape Ribbon & Symmetrical Guide Rollers (tangent cleanly at y=59.5) */}
-                    <line x1="22" y1="59.5" x2="198" y2="59.5" stroke="#452f25" strokeWidth="2.2" opacity="0.9" />
-                    <circle cx="22" cy="59.5" r="2.2" fill="#2c2a2e" stroke="rgba(255,255,255,0.2)" strokeWidth="0.75" />
-                    <circle cx="198" cy="59.5" r="2.2" fill="#2c2a2e" stroke="rgba(255,255,255,0.2)" strokeWidth="0.75" />
+              {/* Engraved Track Plaque */}
+              <div className="relative z-10 mt-3.5 text-center px-2">
+                <h2 className="text-base sm:text-lg font-semibold tracking-tight truncate">
+                  {currentSong.title}
+                </h2>
+                <p className="font-mono-num text-[10px] tracking-[0.16em] uppercase opacity-50 mt-0.5 truncate">
+                  {currentSong.artist} · {currentSong.genre}
+                </p>
+              </div>
 
-                    {/* Symmetrical Left & Right Magnetic Tape Spools (cx=56 & cx=164, r=22.5) */}
-                    <g>
-                      <circle cx="56" cy="37" r="22.5" fill="#2b1e18" stroke="#4d362b" strokeWidth="1" />
-                      <circle cx="56" cy="37" r="19.5" fill="none" stroke="rgba(255,255,255,0.065)" strokeWidth="0.6" />
-                      <circle cx="56" cy="37" r="16.8" fill="none" stroke="rgba(255,255,255,0.055)" strokeWidth="0.6" />
-                    </g>
-                    <g>
-                      <circle cx="164" cy="37" r="22.5" fill="#2b1e18" stroke="#4d362b" strokeWidth="1" />
-                      <circle cx="164" cy="37" r="19.5" fill="none" stroke="rgba(255,255,255,0.065)" strokeWidth="0.6" />
-                      <circle cx="164" cy="37" r="16.8" fill="none" stroke="rgba(255,255,255,0.055)" strokeWidth="0.6" />
-                    </g>
+              {/* RECESSED TACTILE TRANSPORT DECK WELL */}
+              <div className="relative z-10 mt-3.5 sm:mt-4 flex items-center justify-center">
+                <div className="hw-deck-well">
+                  <button
+                    onClick={prev}
+                    className="hw-btn hw-btn-sec w-11 h-11 rounded-full flex items-center justify-center cursor-pointer"
+                    title="上一首"
+                  >
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
+                    </svg>
+                  </button>
 
-                    {/* Left Rotating Hub */}
-                    <g ref={leftReelRef} transform="translate(56,37)">
-                      <circle r="13.5" fill="#eceae4" stroke="#8f8d88" strokeWidth="0.9" />
-                      <circle r="5.2" fill="#151518" />
-                      <g fill="#18181b">
-                        <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" />
-                        <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" />
-                        <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" transform="rotate(60)" />
-                        <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" transform="rotate(60)" />
-                        <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" transform="rotate(120)" />
-                        <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" transform="rotate(120)" />
-                      </g>
-                    </g>
+                  <button
+                    onClick={togglePlay}
+                    className="hw-btn hw-btn-play w-14 h-14 rounded-full flex items-center justify-center cursor-pointer"
+                    title="播放 / 暂停 (Space)"
+                  >
+                    {isPlaying ? (
+                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+                      </svg>
+                    ) : (
+                      <svg className="w-5 h-5 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M8 5.14v14l11-7-11-7z" />
+                      </svg>
+                    )}
+                  </button>
 
-                    {/* Right Rotating Hub */}
-                    <g ref={rightReelRef} transform="translate(164,37)">
-                      <circle r="13.5" fill="#eceae4" stroke="#8f8d88" strokeWidth="0.9" />
-                      <circle r="5.2" fill="#151518" />
-                      <g fill="#18181b">
-                        <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" />
-                        <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" />
-                        <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" transform="rotate(60)" />
-                        <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" transform="rotate(60)" />
-                        <rect x="-1.3" y="-11.5" width="2.6" height="4.5" rx="0.8" transform="rotate(120)" />
-                        <rect x="-1.3" y="7" width="2.6" height="4.5" rx="0.8" transform="rotate(120)" />
-                      </g>
-                    </g>
-
-                    {/* Center Recessed Counter & Tape Progress Scale (strictly centered at x=110) */}
-                    <rect x="88" y="21" width="44" height="32" rx="4" fill="#121113" stroke="rgba(255,255,255,0.09)" strokeWidth="0.75" />
-                    <text x="110" y="34" textAnchor="middle" fill="rgba(255,255,255,0.68)" fontSize="7.5" letterSpacing="1.2" fontFamily="ui-monospace, monospace">
-                      {tapeCounter}
-                    </text>
-                    <line x1="94" y1="42" x2="126" y2="42" stroke="rgba(255,255,255,0.16)" strokeWidth="1.5" strokeLinecap="round" />
-                    <line x1="94" y1="42" x2={meterProgressX} y2="42" stroke={theme.accent} strokeWidth="1.5" strokeLinecap="round" />
-                    <g stroke="rgba(255,255,255,0.22)" strokeWidth="0.7">
-                      <line x1="94" y1="45" x2="94" y2="47.5" />
-                      <line x1="102" y1="45.5" x2="102" y2="47.5" />
-                      <line x1="110" y1="45" x2="110" y2="47.5" />
-                      <line x1="118" y1="45.5" x2="118" y2="47.5" />
-                      <line x1="126" y1="45" x2="126" y2="47.5" />
-                    </g>
-                  </svg>
-                </div>
-
-                {/* Cassette Bottom Bridge */}
-                <div className="mx-auto w-[62%] h-3.5 rounded-t-[4px] bg-black/75 flex items-center justify-around px-4">
-                  <span className="w-1.5 h-1.5 rounded-full bg-white/30" />
-                  <span className="w-6 h-1 rounded-full bg-white/25" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-white/30" />
+                  <button
+                    onClick={next}
+                    className="hw-btn hw-btn-sec w-11 h-11 rounded-full flex items-center justify-center cursor-pointer"
+                    title="下一首"
+                  >
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+                    </svg>
+                  </button>
                 </div>
               </div>
-            </div>
 
-            {/* Engraved Track Plaque */}
-            <div className="mt-3.5 text-center px-2">
-              <h2 className="text-base sm:text-lg font-semibold tracking-tight truncate">
-                {currentSong.title}
-              </h2>
-              <p className="font-mono-num text-[10px] tracking-[0.16em] uppercase opacity-50 mt-0.5 truncate">
-                {currentSong.artist} · {currentSong.genre}
-              </p>
-            </div>
-
-            {/* SINGLE UNIFIED TACTILE TRANSPORT DECK */}
-            <div className="mt-4 sm:mt-5 flex items-center justify-center gap-4">
-              <button
-                onClick={prev}
-                className="hw-btn hw-btn-sec w-11 h-11 rounded-full flex items-center justify-center cursor-pointer"
-                title="上一首"
-              >
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
-                </svg>
-              </button>
-
-              <button
-                onClick={togglePlay}
-                className="hw-btn hw-btn-play w-14 h-14 rounded-full flex items-center justify-center cursor-pointer"
-                title="播放 / 暂停 (Space)"
-              >
-                {isPlaying ? (
-                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
-                  </svg>
-                ) : (
-                  <svg className="w-5 h-5 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M8 5.14v14l11-7-11-7z" />
-                  </svg>
-                )}
-              </button>
-
-              <button
-                onClick={next}
-                className="hw-btn hw-btn-sec w-11 h-11 rounded-full flex items-center justify-center cursor-pointer"
-                title="下一首"
-              >
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Micro Hardware Footer */}
-            <div className="mt-4 pt-2.5 border-t border-current/10 flex items-center justify-between font-mono-num text-[9px] tracking-[0.15em] opacity-40">
-              <span>HI-RES NEURAL</span>
-              <span>{theme.bpm} BPM · {theme.musicalKey.toUpperCase()}</span>
+              {/* Micro Hardware Footer with Acoustic Vent Dots */}
+              <div className="relative z-10 mt-3.5 pt-2.5 border-t border-current/10 flex items-center justify-between font-mono-num text-[9px] tracking-[0.15em] opacity-45">
+                <span>HI-RES NEURAL</span>
+                <span className="flex items-center gap-1 opacity-75" aria-hidden="true">
+                  <i className="w-0.5 h-0.5 rounded-full bg-current" />
+                  <i className="w-0.5 h-0.5 rounded-full bg-current" />
+                  <i className="w-0.5 h-0.5 rounded-full bg-current" />
+                  <i className="w-0.5 h-0.5 rounded-full bg-current" />
+                  <i className="w-0.5 h-0.5 rounded-full bg-current" />
+                </span>
+                <span>{theme.bpm} BPM · {theme.musicalKey.toUpperCase()}</span>
+              </div>
             </div>
           </div>
 

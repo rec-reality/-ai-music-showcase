@@ -224,102 +224,449 @@ input[type="range"]:hover::-webkit-slider-thumb {
 .eq-3 { animation: eqBar 0.84s ease-in-out infinite 0.3s; }
 
 /* ══════════════════════════════════════════
-   WALKMAN INDUSTRIAL CHASSIS FINISHES
+   WALKMAN INDUSTRIAL 3D CHASSIS FINISHES
    ══════════════════════════════════════════ */
-.walkman-shell {
-  position: relative;
-  border-radius: 28px;
-  transition: background 0.45s ease, box-shadow 0.45s ease, color 0.35s ease;
-}
-.walkman-shell.finish-cream {
-  background: linear-gradient(155deg, #f6f4ee 0%, #e9e5dc 62%, #ded9ce 100%);
-  color: #1a1917;
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.12),
-    0 32px 70px -16px rgba(0, 0, 0, 0.68),
-    0 0 0 1px rgba(255, 255, 255, 0.22);
-}
-.walkman-shell.finish-silver {
-  background: linear-gradient(150deg, #e2e4e8 0%, #c8ccd3 48%, #aeb4be 100%);
-  color: #14161a;
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.85),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.22),
-    0 32px 70px -16px rgba(0, 0, 0, 0.72),
-    0 0 0 1px rgba(255, 255, 255, 0.3);
-}
-.walkman-shell.finish-obsidian {
-  background: linear-gradient(155deg, #24252a 0%, #17181c 58%, #101114 100%);
-  color: #f0f0f2;
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.16),
-    inset 0 -3px 8px rgba(0, 0, 0, 0.65),
-    0 34px 75px -15px rgba(0, 0, 0, 0.85),
-    0 0 0 1px rgba(255, 255, 255, 0.08);
+.walkman-stage {
+  perspective: 1150px;
+  transform-style: preserve-3d;
 }
 
+.walkman-shell {
+  --rx: 0deg;
+  --ry: 0deg;
+  --gx: 32%;
+  --gy: 20%;
+  position: relative;
+  border-radius: 28px;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transition:
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.45s ease,
+    box-shadow 0.45s ease,
+    color 0.35s ease;
+  will-change: transform;
+}
+.walkman-shell.is-tilting {
+  transition:
+    transform 0.12s ease-out,
+    background 0.45s ease,
+    box-shadow 0.45s ease,
+    color 0.35s ease;
+}
+
+/* Subtle dynamic studio light sheen across chassis face */
+.walkman-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(
+    circle at var(--gx) var(--gy),
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.08) 36%,
+    transparent 68%
+  );
+  mix-blend-mode: soft-light;
+}
+.walkman-shell.finish-obsidian::before {
+  background: radial-gradient(
+    circle at var(--gx) var(--gy),
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.03) 38%,
+    transparent 68%
+  );
+  mix-blend-mode: screen;
+}
+
+/* Inner chamfered CNC frame hairline */
+.walkman-shell::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 23px;
+  pointer-events: none;
+  z-index: 1;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  opacity: 0.55;
+}
+.walkman-shell.finish-obsidian::after {
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+/* 1. CREAM — 复古奶白磨砂 (Default) */
+.walkman-shell.finish-cream {
+  background: linear-gradient(155deg, #f8f6f0 0%, #ede9e0 52%, #e0dbd0 100%);
+  color: #1a1917;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 1.5px 0 1px rgba(255, 255, 255, 0.65),
+    inset -1.5px 0 2px rgba(0, 0, 0, 0.06),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.1),
+    0 2px 0 #d5cfc3,
+    0 5px 0 #c7c0b2,
+    0 8px 0 #b4ad9e,
+    0 9px 1px rgba(0, 0, 0, 0.28),
+    0 20px 32px -8px rgba(0, 0, 0, 0.52),
+    0 44px 86px -16px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+
+/* 2. SILVER — 阳极氧化银铝 */
+.walkman-shell.finish-silver {
+  background:
+    linear-gradient(148deg, #eaedf2 0%, #d2d6df 40%, #bcc2cd 74%, #acb3bf 100%);
+  color: #14161a;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
+    inset 1.5px 0 1px rgba(255, 255, 255, 0.52),
+    inset -1.5px 0 2px rgba(0, 0, 0, 0.1),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.18),
+    0 2px 0 #b1b7c2,
+    0 5px 0 #9aa1ae,
+    0 8px 0 #818997,
+    0 9px 1px rgba(0, 0, 0, 0.36),
+    0 20px 34px -8px rgba(0, 0, 0, 0.56),
+    0 44px 88px -16px rgba(0, 0, 0, 0.82),
+    0 0 0 1px rgba(255, 255, 255, 0.32);
+}
+
+/* 3. OBSIDIAN — 哑光黑胶碳灰 */
+.walkman-shell.finish-obsidian {
+  background: linear-gradient(155deg, #2a2c33 0%, #1b1c21 54%, #121317 100%);
+  color: #f0f0f2;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.2),
+    inset 1px 0 1px rgba(255, 255, 255, 0.08),
+    inset -1px 0 2px rgba(0, 0, 0, 0.45),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.68),
+    0 2px 0 #17181d,
+    0 5px 0 #101115,
+    0 8px 0 #090a0d,
+    0 9px 1px rgba(0, 0, 0, 0.65),
+    0 22px 36px -8px rgba(0, 0, 0, 0.68),
+    0 46px 90px -15px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(255, 255, 255, 0.09);
+}
+
+/* Side & Top Machined Hardware Protrusions */
+.hw-side-wheel {
+  position: absolute;
+  right: -5px;
+  top: 76px;
+  width: 5px;
+  height: 44px;
+  border-radius: 0 3px 3px 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.45) 0px,
+    rgba(255, 255, 255, 0.45) 1.5px,
+    rgba(0, 0, 0, 0.34) 1.5px,
+    rgba(0, 0, 0, 0.34) 3.5px
+  );
+  box-shadow:
+    inset -1px 0 1px rgba(0, 0, 0, 0.28),
+    2px 2px 5px rgba(0, 0, 0, 0.35);
+}
+.finish-cream .hw-side-wheel {
+  background-color: #c7c0b3;
+}
+.finish-silver .hw-side-wheel {
+  background-color: #9da4b0;
+}
+.finish-obsidian .hw-side-wheel {
+  background-color: #2c2e36;
+}
+
+.hw-side-switch {
+  position: absolute;
+  right: -4px;
+  top: 136px;
+  width: 4px;
+  height: 22px;
+  border-radius: 0 2px 2px 0;
+  pointer-events: none;
+  box-shadow: 1.5px 2px 4px rgba(0, 0, 0, 0.32);
+}
+.finish-cream .hw-side-switch {
+  background: linear-gradient(180deg, #e7e2d8, #b5ae9f);
+}
+.finish-silver .hw-side-switch {
+  background: linear-gradient(180deg, #cfd4dd, #88909e);
+}
+.finish-obsidian .hw-side-switch {
+  background: linear-gradient(180deg, #3a3d47, #1c1d22);
+}
+
+.hw-left-lug {
+  position: absolute;
+  left: -4px;
+  top: 88px;
+  width: 4px;
+  height: 36px;
+  border-radius: 2px 0 0 2px;
+  pointer-events: none;
+  box-shadow: -1.5px 2px 4px rgba(0, 0, 0, 0.3);
+}
+.finish-cream .hw-left-lug {
+  background: linear-gradient(180deg, #f3efe7, #bdb6a8);
+}
+.finish-silver .hw-left-lug {
+  background: linear-gradient(180deg, #dde1e8, #9199a7);
+}
+.finish-obsidian .hw-left-lug {
+  background: linear-gradient(180deg, #343740, #17181d);
+}
+
+.hw-top-jack {
+  position: absolute;
+  top: -4px;
+  left: 38px;
+  width: 18px;
+  height: 4px;
+  border-radius: 2px 2px 0 0;
+  pointer-events: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.finish-cream .hw-top-jack {
+  background: linear-gradient(90deg, #aba497, #eae6dd, #a39c8e);
+}
+.finish-silver .hw-top-jack {
+  background: linear-gradient(90deg, #7f8794, #e5e8ee, #7c8491);
+}
+.finish-obsidian .hw-top-jack {
+  background: linear-gradient(90deg, #22242a, #545866, #1d1e24);
+}
+
+.hw-top-latch {
+  position: absolute;
+  top: -3.5px;
+  right: 42px;
+  width: 34px;
+  height: 3.5px;
+  border-radius: 2px 2px 0 0;
+  pointer-events: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.finish-cream .hw-top-latch {
+  background: linear-gradient(180deg, #dfd9cd, #bbb4a6);
+}
+.finish-silver .hw-top-latch {
+  background: linear-gradient(180deg, #cfd4dd, #939ba8);
+}
+.finish-obsidian .hw-top-latch {
+  background: linear-gradient(180deg, #32353e, #18191f);
+}
+
+/* Precision Machined Slotted Corner Screws */
+.hw-screw {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  z-index: 4;
+  pointer-events: none;
+}
+.hw-screw::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 1.5px;
+  right: 1.5px;
+  height: 1px;
+  transform: translateY(-50%) rotate(-32deg);
+  background: rgba(0, 0, 0, 0.34);
+}
+.finish-cream .hw-screw,
+.finish-silver .hw-screw {
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #c8c4bc 60%, #9b978f 100%);
+  box-shadow: inset 0 0.8px 1px rgba(0, 0, 0, 0.25), 0 0.8px 0 rgba(255, 255, 255, 0.8);
+}
+.finish-obsidian .hw-screw {
+  background: radial-gradient(circle at 35% 30%, #525663 0%, #262830 65%, #121317 100%);
+  box-shadow: inset 0 0.8px 1px rgba(0, 0, 0, 0.7), 0 0.8px 0 rgba(255, 255, 255, 0.14);
+}
+.finish-obsidian .hw-screw::after {
+  background: rgba(0, 0, 0, 0.75);
+}
+
+/* Recessed Tactile Transport Deck Well */
+.hw-deck-well {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 8px 16px;
+  border-radius: 9999px;
+}
+.finish-cream .hw-deck-well {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.075), rgba(0, 0, 0, 0.025));
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.14),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.06),
+    0 1px 0 rgba(255, 255, 255, 0.88);
+}
+.finish-silver .hw-deck-well {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.04));
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.2),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.09),
+    0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.finish-obsidian .hw-deck-well {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.25));
+  box-shadow:
+    inset 0 2px 7px rgba(0, 0, 0, 0.72),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.45),
+    0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* Physical 3D Keycap Travel Buttons */
 .hw-btn {
-  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background 0.2s ease;
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease, background 0.2s ease;
 }
 .hw-btn:active {
-  transform: translateY(1.5px) scale(0.95);
+  transform: translateY(2px) scale(0.97);
 }
 .finish-cream .hw-btn-sec,
 .finish-silver .hw-btn-sec {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(220, 217, 210, 0.72));
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.08);
+  background: linear-gradient(180deg, #ffffff 0%, #eae6de 58%, #dad5cb 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1.5px 2px rgba(0, 0, 0, 0.09),
+    0 3px 0 #b7b1a5,
+    0 6px 12px rgba(0, 0, 0, 0.18),
+    0 0 0 1px rgba(0, 0, 0, 0.08);
   color: #242424;
 }
 .finish-cream .hw-btn-sec:hover,
 .finish-silver .hw-btn-sec:hover {
-  background: linear-gradient(180deg, #ffffff, #e6e3dc);
+  background: linear-gradient(180deg, #ffffff 0%, #f3f0ea 58%, #e2ddd3 100%);
+}
+.finish-cream .hw-btn-sec:active,
+.finish-silver .hw-btn-sec:active {
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.12),
+    0 1px 0 #b7b1a5,
+    0 2px 5px rgba(0, 0, 0, 0.16),
+    0 0 0 1px rgba(0, 0, 0, 0.1);
 }
 .finish-obsidian .hw-btn-sec {
-  background: linear-gradient(180deg, #2d2f36, #1f2025);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  background: linear-gradient(180deg, #343740 0%, #23252c 62%, #1a1b20 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1.5px 2px rgba(0, 0, 0, 0.48),
+    0 3px 0 #0c0d10,
+    0 6px 12px rgba(0, 0, 0, 0.52),
+    0 0 0 1px rgba(255, 255, 255, 0.07);
   color: #e4e4e7;
 }
 .finish-obsidian .hw-btn-sec:hover {
-  background: linear-gradient(180deg, #353841, #26282e);
+  background: linear-gradient(180deg, #3c404b 0%, #292c34 62%, #1f2127 100%);
+}
+.finish-obsidian .hw-btn-sec:active {
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.55),
+    0 1px 0 #0c0d10,
+    0 2px 5px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 .finish-cream .hw-btn-play,
 .finish-silver .hw-btn-play {
-  background: linear-gradient(180deg, #222326, #111214);
+  background: linear-gradient(180deg, #2d2f34 0%, #18191c 62%, #0e0f11 100%);
   color: #fafaf9;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.5),
+    0 3.5px 0 #050506,
+    0 10px 20px rgba(0, 0, 0, 0.34),
+    0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+.finish-cream .hw-btn-play:active,
+.finish-silver .hw-btn-play:active {
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.4),
+    0 1px 0 #050506,
+    0 4px 10px rgba(0, 0, 0, 0.28);
 }
 .finish-obsidian .hw-btn-play {
-  background: linear-gradient(180deg, #f4f4f5, #d4d4d8);
+  background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 60%, #cfd0d5 100%);
   color: #111113;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.9);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.14),
+    0 3.5px 0 #8f9199,
+    0 10px 22px rgba(0, 0, 0, 0.58);
+}
+.finish-obsidian .hw-btn-play:active {
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.18),
+    0 1px 0 #8f9199,
+    0 4px 10px rgba(0, 0, 0, 0.45);
 }
 
+/* Deep Recessed Acrylic Cassette Deck Bay */
 .cassette-window {
   position: relative;
   border-radius: 16px;
   overflow: hidden;
   box-shadow:
-    inset 0 4px 12px rgba(0, 0, 0, 0.42),
-    inset 0 0 0 1.5px rgba(0, 0, 0, 0.25),
-    0 1px 0 rgba(255, 255, 255, 0.65);
+    inset 0 8px 18px rgba(0, 0, 0, 0.65),
+    inset 0 2px 4px rgba(0, 0, 0, 0.55),
+    inset 0 -2px 5px rgba(255, 255, 255, 0.08),
+    inset 0 0 0 2px rgba(0, 0, 0, 0.32),
+    0 1.5px 0 rgba(255, 255, 255, 0.8),
+    0 -1px 0 rgba(0, 0, 0, 0.12);
 }
 .finish-obsidian .cassette-window {
   box-shadow:
-    inset 0 5px 14px rgba(0, 0, 0, 0.75),
-    inset 0 0 0 1.5px rgba(0, 0, 0, 0.6),
-    0 1px 0 rgba(255, 255, 255, 0.1);
+    inset 0 9px 20px rgba(0, 0, 0, 0.88),
+    inset 0 2px 5px rgba(0, 0, 0, 0.75),
+    inset 0 -2px 4px rgba(255, 255, 255, 0.05),
+    inset 0 0 0 2px rgba(0, 0, 0, 0.72),
+    0 1px 0 rgba(255, 255, 255, 0.13),
+    0 -1px 0 rgba(0, 0, 0, 0.5);
 }
+
+/* 3D Sculpted Cassette Cartridge inside Bay */
+.cassette-shell {
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.28),
+    inset 1px 0 0 rgba(255, 255, 255, 0.12),
+    inset -1px 0 0 rgba(0, 0, 0, 0.22),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.42),
+    0 8px 18px rgba(0, 0, 0, 0.58),
+    0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.cassette-bridge {
+  clip-path: polygon(7% 0%, 93% 0%, 100% 100%, 0% 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 -1px 4px rgba(0, 0, 0, 0.35);
+}
+
+/* Dynamic Specular Acrylic Door Glass */
 .glass-sheen {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(125deg,
-    rgba(255, 255, 255, 0.26) 0%,
-    rgba(255, 255, 255, 0.06) 28%,
-    rgba(255, 255, 255, 0) 46%,
-    rgba(255, 255, 255, 0.03) 75%,
-    rgba(255, 255, 255, 0.12) 100%);
+  background:
+    radial-gradient(
+      ellipse 70% 55% at var(--gx, 32%) var(--gy, 20%),
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.04) 45%,
+      transparent 72%
+    ),
+    linear-gradient(
+      122deg,
+      rgba(255, 255, 255, 0.24) 0%,
+      rgba(255, 255, 255, 0.07) 24%,
+      rgba(255, 255, 255, 0) 44%,
+      rgba(255, 255, 255, 0.025) 74%,
+      rgba(255, 255, 255, 0.11) 100%
+    );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
   z-index: 10;
 }
 
