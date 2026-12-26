@@ -9,6 +9,11 @@ function fmt(sec) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
 }
 
+function fmtTotal(sec) {
+  const s = Math.max(0, Math.round(sec || 0))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
+}
+
 const MODES = [
   { key: "REPEAT_ALL", icon: "↻", label: "列表循环" },
   { key: "REPEAT_ONE", icon: "1", label: "单曲循环" },
@@ -147,7 +152,7 @@ export default function PlayerBar() {
               compact
             />
             <span className="font-mono-num text-[10px] text-white/45 w-8 shrink-0">
-              {fmt(duration)}
+              {fmtTotal(duration || currentSong.duration)}
             </span>
           </div>
 

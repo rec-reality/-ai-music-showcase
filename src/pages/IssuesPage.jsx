@@ -27,7 +27,7 @@ export default function IssuesPage() {
   }
 
   return (
-    <main className="relative z-10 max-w-7xl mx-auto px-5 sm:px-10 pt-9 sm:pt-12 pb-36">
+    <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-10 pt-9 sm:pt-12 pb-[calc(12rem+env(safe-area-inset-bottom))]">
       {/* Page Editorial Header */}
       <div className="pb-8 mb-10 border-b border-white/[0.08] flex flex-col md:flex-row md:items-end justify-between gap-5">
         <div>

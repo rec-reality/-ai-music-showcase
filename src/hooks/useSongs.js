@@ -289,20 +289,56 @@ const IS_OFFLINE =
   !import.meta.env.VITE_SUPABASE_URL ||
   import.meta.env.VITE_SUPABASE_URL.includes("placeholder")
 
+const SONGS_CACHE_KEY = "audioverse_songs_cache_v2"
+
+function sanitizeGenre(title, genre) {
+  const g = String(genre || "").trim()
+  const t = String(title || "").trim()
+  if (!g || g === t || g === "破阵子") {
+    if (/破阵/.test(t) || /破阵/.test(g)) return "国风金属"
+    return g || "独立音乐"
+  }
+  return g
+}
+
+function readCachedSongs() {
+  if (IS_OFFLINE) return OFFLINE_SONGS
+  try {
+    const raw = localStorage.getItem(SONGS_CACHE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function writeCachedSongs(list) {
+  if (IS_OFFLINE || !Array.isArray(list) || list.length === 0) return
+  try {
+    localStorage.setItem(SONGS_CACHE_KEY, JSON.stringify(list))
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
+
 export default function useSongs() {
-  const [songs, setSongs] = useState([])
-  const [loading, setLoading] = useState(true)
+  const initialCache = readCachedSongs()
+  const [songs, setSongs] = useState(() => initialCache || [])
+  const [loading, setLoading] = useState(() => !initialCache)
   const [error, setError] = useState(null)
 
-  const fetchSongs = useCallback(async () => {
+  const fetchSongs = useCallback(async ({ silent = false } = {}) => {
     if (IS_OFFLINE) {
       setSongs(OFFLINE_SONGS)
       setLoading(false)
       return
     }
 
-    setLoading(true)
-    setError(null)
+    if (!silent) {
+      setLoading(true)
+      setError(null)
+    }
 
     try {
       const { data, error: err } = await supabase
@@ -314,7 +350,7 @@ export default function useSongs() {
       if (err) throw err
       if (!data || data.length === 0) {
         setSongs([])
-        setLoading(false)
+        if (!silent) setLoading(false)
         return
       }
 
@@ -343,7 +379,7 @@ export default function useSongs() {
         id: song.id,
         title: song.title,
         artist: song.artist,
-        genre: song.genre,
+        genre: sanitizeGenre(song.title, song.genre),
         duration: song.duration,
         audio: getPublicAudioUrl(song.audio_path),
         cover: song.cover,
@@ -360,42 +396,112 @@ export default function useSongs() {
       }))
 
       setSongs(shaped)
+      writeCachedSongs(shaped)
     } catch {
-      // Supabase unreachable → fall back to local static files
-      setSongs(OFFLINE_SONGS)
+      // Supabase unreachable → fall back to local static files only on initial load
+      if (!silent) {
+        setSongs(OFFLINE_SONGS)
+      }
     }
 
-    setLoading(false)
+    if (!silent) setLoading(false)
   }, [])
 
   useEffect(() => {
-    fetchSongs()
+    const hasWarmCache = Boolean(readCachedSongs())
+    fetchSongs({ silent: hasWarmCache })
   }, [fetchSongs])
 
   const toggleLike = useCallback(async (songId, isLiked) => {
+    // Optimistic local state update — zero flicker, never interrupts audio playback
+    setSongs((prev) =>
+      prev.map((s) =>
+        s.id === songId
+          ? {
+              ...s,
+              isLiked: !isLiked,
+              likeCount: Math.max(0, (s.likeCount || 0) + (isLiked ? -1 : 1)),
+            }
+          : s
+      )
+    )
+
+    if (IS_OFFLINE || !supabase) return
+
     try {
       const uid = getAnonymousId()
       if (isLiked) {
-        await supabase.from("song_likes").delete().eq("song_id", songId).eq("anonymous_id", uid)
+        const { error: delErr } = await supabase
+          .from("song_likes")
+          .delete()
+          .eq("song_id", songId)
+          .eq("anonymous_id", uid)
+        if (delErr) throw delErr
       } else {
-        await supabase.from("song_likes").insert({ song_id: songId, anonymous_id: uid })
+        const { error: insErr } = await supabase
+          .from("song_likes")
+          .insert({ song_id: songId, anonymous_id: uid })
+        if (insErr) throw insErr
       }
-      await fetchSongs()
+      // Silent background reconcile without setting loading=true
+      await fetchSongs({ silent: true })
     } catch {
-      // Supabase down, silently ignore
+      // Revert optimistic update if persistence fails
+      setSongs((prev) =>
+        prev.map((s) =>
+          s.id === songId
+            ? {
+                ...s,
+                isLiked,
+                likeCount: Math.max(0, (s.likeCount || 0) + (isLiked ? 1 : -1)),
+              }
+            : s
+        )
+      )
     }
   }, [fetchSongs])
 
   const addComment = useCallback(async (songId, authorName, content) => {
+    const cleanAuthor = (authorName || "").trim() || "匿名用户"
+    const cleanContent = (content || "").trim()
+    if (!cleanContent) return
+
+    const optimisticId = `temp-${Date.now()}`
+    const optimisticRow = {
+      id: optimisticId,
+      song_id: songId,
+      author_name: cleanAuthor,
+      content: cleanContent,
+      created_at: new Date().toISOString(),
+    }
+
+    // Optimistic local append — never unmounts player or interrupts playback
+    setSongs((prev) =>
+      prev.map((s) =>
+        s.id === songId
+          ? { ...s, comments: [...(s.comments || []), optimisticRow] }
+          : s
+      )
+    )
+
+    if (IS_OFFLINE || !supabase) return
+
     try {
-      await supabase.from("song_comments").insert({
+      const { error: insErr } = await supabase.from("song_comments").insert({
         song_id: songId,
-        author_name: authorName || "匿名用户",
-        content,
+        author_name: cleanAuthor,
+        content: cleanContent,
       })
-      await fetchSongs()
+      if (insErr) throw insErr
+      await fetchSongs({ silent: true })
     } catch {
-      // Supabase down, silently ignore
+      setSongs((prev) =>
+        prev.map((s) =>
+          s.id === songId
+            ? { ...s, comments: (s.comments || []).filter((c) => c.id !== optimisticId) }
+            : s
+        )
+      )
     }
   }, [fetchSongs])
 

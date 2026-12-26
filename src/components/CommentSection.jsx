@@ -61,22 +61,31 @@ export default function CommentSection({ songId, comments = [], onAddComment }) 
       </div>
 
       <form onSubmit={handleSubmit} className="shrink-0 pt-3 mt-2 border-t border-white/[0.08] space-y-2">
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="昵称（选填）"
-          maxLength={20}
-          className="w-full px-3.5 py-2 bg-white/[0.05] border border-white/[0.1] rounded-xl text-white/85 text-xs placeholder:text-white/25 focus:outline-none focus:border-white/30 transition-colors"
-        />
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="昵称（选填）"
+            maxLength={20}
+            className="flex-1 px-3.5 py-2 bg-white/[0.05] border border-white/[0.12] rounded-xl text-white/90 text-xs placeholder:text-white/40 focus:outline-none focus:border-white/35 transition-colors"
+          />
+          <span
+            className={`font-mono-num text-[10px] shrink-0 ${
+              text.length >= 260 ? "text-amber-300" : "text-white/45"
+            }`}
+          >
+            {text.length} / 300
+          </span>
+        </div>
         <div className="flex gap-2">
           <input
             type="text"
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="写下你的听感..."
-            maxLength={500}
-            className="flex-1 px-3.5 py-2 bg-white/[0.05] border border-white/[0.1] rounded-xl text-white/85 text-xs placeholder:text-white/25 focus:outline-none focus:border-white/30 transition-colors"
+            maxLength={300}
+            className="flex-1 px-3.5 py-2 bg-white/[0.05] border border-white/[0.12] rounded-xl text-white/90 text-xs placeholder:text-white/40 focus:outline-none focus:border-white/35 transition-colors"
           />
           <button
             type="submit"

@@ -1,23 +1,58 @@
-import { useState, useRef, useEffect } from "react"
+import { useState, useRef, useEffect, useMemo } from "react"
+import QRCodeLib from "qrcode"
 import { usePlayer } from "../context/PlayerContext"
 import SongArtwork from "../artworks/covers"
 import { getSongTheme } from "../artworks/themes"
 
 function formatDuration(sec) {
-  const s = Math.max(0, Math.floor(sec || 0))
+  const s = Math.max(0, Math.round(sec || 0))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
 }
 
+/* Instant 100% local SVG QR Code (zero external API latency, reliable WeChat/Douyin scanning) */
 function QRCode({ url }) {
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(url)}&bgcolor=14,14,20&color=255,255,255`
-  return <img src={qrUrl} alt="QR" className="w-[120px] h-[120px] rounded-lg" />
+  const svgData = useMemo(() => {
+    try {
+      const qr = QRCodeLib.create(url, { errorCorrectionLevel: "M" })
+      const size = qr.modules.size
+      const data = qr.modules.data
+      let path = ""
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          if (data[y * size + x]) {
+            path += `M${x} ${y}h1v1h-1z`
+          }
+        }
+      }
+      return { size, path }
+    } catch {
+      return null
+    }
+  }, [url])
+
+  if (!svgData) return null
+
+  const margin = 2
+  const viewSize = svgData.size + margin * 2
+  return (
+    <svg
+      viewBox={`${-margin} ${-margin} ${viewSize} ${viewSize}`}
+      className="w-[128px] h-[128px] rounded-lg bg-white block"
+      shapeRendering="crispEdges"
+      role="img"
+      aria-label="分享二维码"
+    >
+      <rect x={-margin} y={-margin} width={viewSize} height={viewSize} fill="#ffffff" />
+      <path d={svgData.path} fill="#0e0e14" />
+    </svg>
+  )
 }
 
 function ShareMenu({ song, onClose }) {
   const [qrPlatform, setQrPlatform] = useState(null)
   const [copied, setCopied] = useState(false)
   const menuRef = useRef(null)
-  const url = `${window.location.origin}/?song=${encodeURIComponent(song.title)}`
+  const url = `${window.location.origin}/?song=${encodeURIComponent(song.title)}&id=${encodeURIComponent(song.id)}`
   const text = `${song.title} - ${song.artist} · AUDIOVERSE`
 
   useEffect(() => {
@@ -187,9 +222,9 @@ export default function MusicCard({ song, index }) {
               {song.title}
             </h3>
           </div>
-          <div className="mt-1 flex items-center gap-1.5 text-[11px] font-mono-num text-white/42 truncate">
+          <div className="mt-1 flex items-center gap-1.5 text-[11px] font-mono-num text-white/62 truncate">
             <span className="truncate">{song.genre}</span>
-            <span className="opacity-50">·</span>
+            <span className="opacity-65">·</span>
             <span className="shrink-0">{formatDuration(song.duration)}</span>
           </div>
         </div>
@@ -199,7 +234,7 @@ export default function MusicCard({ song, index }) {
           <div className="relative">
             <button
               onClick={(e) => { e.stopPropagation(); setShowShare((s) => !s) }}
-              className="w-7 h-7 rounded-full flex items-center justify-center text-white/35 hover:text-white/85 hover:bg-white/[0.07] transition cursor-pointer"
+              className="w-7 h-7 rounded-full flex items-center justify-center text-white/58 hover:text-white hover:bg-white/[0.09] transition cursor-pointer"
               title="分享歌曲"
               aria-label="分享歌曲"
             >
@@ -216,8 +251,8 @@ export default function MusicCard({ song, index }) {
             onClick={handleLike}
             className={`flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-mono-num transition cursor-pointer ${
               song.isLiked
-                ? "text-rose-400 bg-rose-500/12"
-                : "text-white/35 hover:text-white/85 hover:bg-white/[0.07]"
+                ? "text-rose-400 bg-rose-500/15"
+                : "text-white/58 hover:text-white hover:bg-white/[0.09]"
             }`}
             title="喜欢"
             aria-label="喜欢"

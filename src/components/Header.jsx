@@ -38,17 +38,17 @@ export default function Header() {
   const isHome = pathname === "/"
 
   return (
-    <header className="relative z-10 max-w-7xl mx-auto px-5 sm:px-10">
+    <header className="relative z-10 max-w-7xl mx-auto px-4 sm:px-10">
       {/* Subtle overhead gallery ceiling spotlight */}
       <div
         className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[780px] h-[260px] rounded-full blur-[110px] opacity-25"
         style={{ background: "radial-gradient(ellipse at center, rgba(255,255,255,0.28) 0%, transparent 70%)" }}
       />
 
-      {/* Top Archival Masthead + Editorial Navigation */}
-      <div className="relative pt-5 pb-4 flex items-center justify-between gap-3 border-b border-white/[0.07]">
+      {/* Top Archival Masthead + Editorial Navigation (Ergonomic down to 360px/375px) */}
+      <div className="relative pt-4 sm:pt-5 pb-3.5 sm:pb-4 flex items-center justify-between gap-2 sm:gap-3 border-b border-white/[0.08]">
         {/* Brand Lockup */}
-        <Link to="/" className="flex items-center gap-2.5 group shrink-0">
+        <Link to="/" className="flex items-center gap-2 sm:gap-2.5 group shrink-0">
           <span
             className="w-2 h-2 rounded-full transition-colors duration-500"
             style={{
@@ -56,17 +56,17 @@ export default function Header() {
               boxShadow: isPlaying ? `0 0 10px ${activeTheme.accent}` : "none",
             }}
           />
-          <span className="text-xs tracking-[0.28em] uppercase text-white/92 font-medium group-hover:text-white transition">
+          <span className="text-[11px] sm:text-xs tracking-[0.18em] sm:tracking-[0.28em] uppercase text-white/95 font-medium group-hover:text-white transition">
             AUDIOVERSE
           </span>
-          <span className="hidden xl:inline-block text-white/20">/</span>
-          <span className="hidden xl:inline-block text-[11px] tracking-[0.2em] text-white/42">
+          <span className="hidden xl:inline-block text-white/25">/</span>
+          <span className="hidden xl:inline-block text-[11px] tracking-[0.2em] text-white/55">
             声之维度
           </span>
         </Link>
 
         {/* Desktop Editorial Channel Nav */}
-        <nav aria-label="主导航" className="hidden md:flex items-center gap-1 p-1 rounded-full bg-white/[0.03] border border-white/[0.07]">
+        <nav aria-label="主导航" className="hidden md:flex items-center gap-1 p-1 rounded-full bg-white/[0.03] border border-white/[0.08]">
           {NAV_ITEMS.map((item) => {
             const active = pathname === item.to
             return (
@@ -76,13 +76,13 @@ export default function Header() {
                 className={`px-3.5 py-1.5 rounded-full text-xs tracking-wider transition-all flex items-center gap-1.5 ${
                   active
                     ? "bg-white text-black font-medium shadow-sm"
-                    : "text-white/55 hover:text-white hover:bg-white/[0.06]"
+                    : "text-white/68 hover:text-white hover:bg-white/[0.07]"
                 }`}
               >
                 <span>{item.label}</span>
                 <span
                   className={`font-mono-num text-[9px] tracking-[0.14em] ${
-                    active ? "text-black/55" : "text-white/28"
+                    active ? "text-black/60" : "text-white/45"
                   }`}
                 >
                   {item.en}
@@ -93,12 +93,12 @@ export default function Header() {
         </nav>
 
         {/* Right Controls: ON AIR Radio + Walkman Stage */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {songs.length > 0 && (
             <>
               <button
                 onClick={startRadio}
-                className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/12 bg-white/[0.03] hover:bg-white/[0.09] hover:border-white/25 transition-all text-[11px] tracking-wider text-white/75 hover:text-white cursor-pointer"
+                className="group flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border border-white/14 bg-white/[0.04] hover:bg-white/[0.1] hover:border-white/28 transition-all text-[11px] tracking-wider text-white/85 hover:text-white cursor-pointer"
                 title="随机漫游 · 打开深夜随身听电台模式"
               >
                 <span className="relative flex h-1.5 w-1.5">
@@ -111,19 +111,19 @@ export default function Header() {
 
               <button
                 onClick={() => openFullscreen()}
-                className="group flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-full border border-white/15 bg-white/[0.05] hover:bg-white/[0.12] hover:border-white/30 transition-all text-[11px] font-mono-num tracking-wider text-white/88 cursor-pointer"
+                className="group flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-full border border-white/18 bg-white/[0.06] hover:bg-white/[0.13] hover:border-white/32 transition-all text-[11px] font-mono-num tracking-wider text-white/92 cursor-pointer"
               >
                 <span
                   className="w-1.5 h-1.5 rounded-full transition-all"
                   style={{
-                    background: isPlaying ? activeTheme.accent : "rgba(255,255,255,0.45)",
+                    background: isPlaying ? activeTheme.accent : "rgba(255,255,255,0.55)",
                     boxShadow: isPlaying ? `0 0 8px ${activeTheme.accent}` : "none",
                   }}
                 />
                 <span className="hidden sm:inline">WALKMAN STAGE</span>
-                <span className="sm:hidden">WALKMAN</span>
+                <span className="sm:hidden font-sans">磁带机</span>
                 <svg
-                  className="w-3.5 h-3.5 text-white/45 group-hover:translate-x-0.5 transition-transform"
+                  className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-white/55 group-hover:translate-x-0.5 transition-transform"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"

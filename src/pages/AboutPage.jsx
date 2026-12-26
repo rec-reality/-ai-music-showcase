@@ -69,7 +69,7 @@ export default function AboutPage() {
   }
 
   return (
-    <main className="relative z-10 max-w-6xl mx-auto px-5 sm:px-10 pt-9 sm:pt-12 pb-36 space-y-14 sm:space-y-20">
+    <main className="relative z-10 max-w-6xl mx-auto px-4 sm:px-10 pt-9 sm:pt-12 pb-[calc(12rem+env(safe-area-inset-bottom))] space-y-14 sm:space-y-20">
       {/* Manifesto Hero */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start pb-12 border-b border-white/[0.08]">
         <div className="lg:col-span-5">
@@ -226,8 +226,14 @@ export default function AboutPage() {
                 placeholder="写下你想听被谱成歌的诗篇、主题或深夜此刻的感受..."
                 maxLength={240}
                 required
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.09] text-xs text-white/85 placeholder:text-white/25 focus:outline-none focus:border-white/30 transition resize-none leading-relaxed"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.11] text-xs text-white/90 placeholder:text-white/40 focus:outline-none focus:border-white/35 transition resize-none leading-relaxed"
               />
+              <div className="flex items-center justify-between text-[10px] font-mono-num px-0.5">
+                <span className="text-white/42">署名最多 24 字 · 许愿内容最多 240 字</span>
+                <span className={wishText.length >= 210 ? "text-amber-300" : "text-white/50"}>
+                  {wishText.length} / 240
+                </span>
+              </div>
               {submittedNotice && (
                 <p className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-2">
                   {submittedNotice}

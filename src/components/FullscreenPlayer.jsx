@@ -10,6 +10,11 @@ function fmt(sec) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
 }
 
+function fmtTotal(sec) {
+  const s = Math.max(0, Math.round(sec || 0))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
+}
+
 const MODES = [
   { key: "REPEAT_ALL", icon: "↻", label: "列表循环" },
   { key: "REPEAT_ONE", icon: "1", label: "单曲循环" },
@@ -224,7 +229,7 @@ export default function FullscreenPlayer() {
           className="absolute top-1/2 left-[28%] -translate-x-1/2 -translate-y-1/2 w-[380px] h-[380px] rounded-full blur-[130px] transition-opacity duration-700"
           style={{ background: theme.accent, opacity: isPlaying ? 0.28 : 0.14 }}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/15 to-black/35" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/72 via-black/30 to-black/45" />
       </div>
 
       {/* Stage Top Bar */}
@@ -694,7 +699,7 @@ export default function FullscreenPlayer() {
                           {primary}
                         </div>
                         {secondary && (
-                          <div className="text-sm sm:text-[15px] text-white/72 font-light mt-1.5 leading-relaxed">
+                          <div className="text-sm sm:text-[15px] text-white/80 font-light mt-1.5 leading-relaxed">
                             {secondary}
                           </div>
                         )}
@@ -764,7 +769,7 @@ export default function FullscreenPlayer() {
                 )}
 
                 <div className="flex flex-wrap gap-2">
-                  {[currentSong.genre, `${fmt(duration || currentSong.duration)}`, "STEREO TAPE", "AUDIOVERSE EDITION"]
+                  {[currentSong.genre, `${fmtTotal(duration || currentSong.duration)}`, "STEREO TAPE", "AUDIOVERSE EDITION"]
                     .filter(Boolean)
                     .map((tag) => (
                       <span
@@ -835,8 +840,8 @@ export default function FullscreenPlayer() {
             />
           </div>
 
-          <span className="font-mono-num text-[11px] sm:text-xs text-white/45 w-9 sm:w-10 shrink-0">
-            {fmt(duration)}
+          <span className="font-mono-num text-[11px] sm:text-xs text-white/62 w-9 sm:w-10 shrink-0">
+            {fmtTotal(duration || currentSong.duration)}
           </span>
 
           {/* Custom Monochrome Volume Control (Desktop/Tablet) */}

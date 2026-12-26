@@ -689,6 +689,7 @@ input[type="range"]:hover::-webkit-slider-thumb {
     transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
     filter 0.55s ease;
   transform-origin: left center;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.48);
 }
 .lyric-line.is-active {
   opacity: 1;
@@ -696,14 +697,14 @@ input[type="range"]:hover::-webkit-slider-thumb {
   filter: blur(0px);
 }
 .lyric-line.is-near {
-  opacity: 0.44;
+  opacity: 0.74;
   transform: scale(0.985);
-  filter: blur(0.6px);
+  filter: blur(0px);
 }
 .lyric-line.is-far {
-  opacity: 0.22;
+  opacity: 0.48;
   transform: scale(0.97);
-  filter: blur(1.3px);
+  filter: blur(0.35px);
 }
 @media (hover: hover) {
   .lyric-line:hover {
