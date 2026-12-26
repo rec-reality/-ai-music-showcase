@@ -38,36 +38,34 @@ export default function FullscreenPlayer() {
   const userScrollingUntilRef = useRef(0)
   const lastScrolledIdxRef = useRef(-1)
 
-  // Inertial reel physics refs & 3D chassis tilt ref (60fps without React re-renders)
+  // Inertial reel physics refs & stationary-hitbox 3D tilt refs (60fps without React re-renders)
+  const walkmanStageRef = useRef(null)
   const walkmanRef = useRef(null)
   const leftReelRef = useRef(null)
   const rightReelRef = useRef(null)
   const reelAngleRef = useRef(0)
   const reelSpeedRef = useRef(0)
   const isPlayingRef = useRef(isPlaying)
+  const tiltTargetRef = useRef({ rx: 0, ry: 0, gx: 32, gy: 20 })
+  const tiltCurrentRef = useRef({ rx: 0, ry: 0, gx: 32, gy: 20 })
 
   const handleWalkmanPointerMove = (e) => {
     if (e.pointerType !== "mouse") return
-    const el = walkmanRef.current
-    if (!el) return
-    const rect = el.getBoundingClientRect()
+    const stage = walkmanStageRef.current
+    if (!stage) return
+    const rect = stage.getBoundingClientRect()
     const nx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width - 0.5) * 2))
     const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height - 0.5) * 2))
-    el.classList.add("is-tilting")
-    el.style.setProperty("--rx", `${(-ny * 5.2).toFixed(2)}deg`)
-    el.style.setProperty("--ry", `${(nx * 5.8).toFixed(2)}deg`)
-    el.style.setProperty("--gx", `${(50 + nx * 32).toFixed(1)}%`)
-    el.style.setProperty("--gy", `${(45 + ny * 32).toFixed(1)}%`)
+    tiltTargetRef.current = {
+      rx: -ny * 4.2,
+      ry: nx * 4.6,
+      gx: 50 + nx * 30,
+      gy: 45 + ny * 30,
+    }
   }
 
   const handleWalkmanPointerLeave = () => {
-    const el = walkmanRef.current
-    if (!el) return
-    el.classList.remove("is-tilting")
-    el.style.setProperty("--rx", "0deg")
-    el.style.setProperty("--ry", "0deg")
-    el.style.setProperty("--gx", "32%")
-    el.style.setProperty("--gy", "20%")
+    tiltTargetRef.current = { rx: 0, ry: 0, gx: 32, gy: 20 }
   }
 
   const progress = duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0
@@ -138,7 +136,7 @@ export default function FullscreenPlayer() {
     })
   }, [activeLyricIdx, isFullscreen, rightTab, mobileMode, currentSong?.id, lyrics.length])
 
-  // 60fps inertial cassette reel rotation
+  // 60fps inertial cassette reel rotation + smooth damped 3D chassis tilt
   useEffect(() => {
     if (!isFullscreen) return
     let rafId = 0
@@ -156,11 +154,37 @@ export default function FullscreenPlayer() {
         leftReelRef.current?.setAttribute("transform", `translate(56,37) rotate(${ang})`)
         rightReelRef.current?.setAttribute("transform", `translate(164,37) rotate(${ang})`)
       }
+
+      const shell = walkmanRef.current
+      if (shell) {
+        const cur = tiltCurrentRef.current
+        const tgt = tiltTargetRef.current
+        const k = 1 - Math.exp(-dt * 9.5)
+        const drx = tgt.rx - cur.rx
+        const dry = tgt.ry - cur.ry
+        const dgx = tgt.gx - cur.gx
+        const dgy = tgt.gy - cur.gy
+        if (Math.abs(drx) > 0.01 || Math.abs(dry) > 0.01 || Math.abs(dgx) > 0.05 || Math.abs(dgy) > 0.05) {
+          cur.rx += drx * k
+          cur.ry += dry * k
+          cur.gx += dgx * k
+          cur.gy += dgy * k
+          shell.style.setProperty("--rx", `${cur.rx.toFixed(2)}deg`)
+          shell.style.setProperty("--ry", `${cur.ry.toFixed(2)}deg`)
+          shell.style.setProperty("--gx", `${cur.gx.toFixed(1)}%`)
+          shell.style.setProperty("--gy", `${cur.gy.toFixed(1)}%`)
+        }
+      }
+
       rafId = requestAnimationFrame(tick)
     }
 
     rafId = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(rafId)
+    return () => {
+      cancelAnimationFrame(rafId)
+      tiltTargetRef.current = { rx: 0, ry: 0, gx: 32, gy: 20 }
+      tiltCurrentRef.current = { rx: 0, ry: 0, gx: 32, gy: 20 }
+    }
   }, [isFullscreen])
 
   if (!isFullscreen || !currentSong) return null
@@ -329,11 +353,14 @@ export default function FullscreenPlayer() {
               opacity: isPlaying ? 0.34 : 0.2,
             }}
           />
-          <div className="walkman-stage relative z-10">
+          <div
+            ref={walkmanStageRef}
+            onPointerMove={handleWalkmanPointerMove}
+            onPointerLeave={handleWalkmanPointerLeave}
+            className="walkman-stage relative z-10 p-3 -m-3"
+          >
             <div
               ref={walkmanRef}
-              onPointerMove={handleWalkmanPointerMove}
-              onPointerLeave={handleWalkmanPointerLeave}
               className={`walkman-shell finish-${walkmanFinish} relative w-[288px] sm:w-[330px] p-4 sm:p-5 select-none`}
             >
               {/* Machined Top & Side Physical Hardware Silhouettes */}

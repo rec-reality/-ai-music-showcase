@@ -227,8 +227,7 @@ input[type="range"]:hover::-webkit-slider-thumb {
    WALKMAN INDUSTRIAL 3D CHASSIS FINISHES
    ══════════════════════════════════════════ */
 .walkman-stage {
-  perspective: 1150px;
-  transform-style: preserve-3d;
+  perspective: 1200px;
 }
 
 .walkman-shell {
@@ -238,21 +237,14 @@ input[type="range"]:hover::-webkit-slider-thumb {
   --gy: 20%;
   position: relative;
   border-radius: 28px;
-  transform-style: preserve-3d;
-  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transform: rotateX(var(--rx)) rotateY(var(--ry)) translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   transition:
-    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
     background 0.45s ease,
     box-shadow 0.45s ease,
     color 0.35s ease;
   will-change: transform;
-}
-.walkman-shell.is-tilting {
-  transition:
-    transform 0.12s ease-out,
-    background 0.45s ease,
-    box-shadow 0.45s ease,
-    color 0.35s ease;
 }
 
 /* Subtle dynamic studio light sheen across chassis face */
@@ -265,20 +257,18 @@ input[type="range"]:hover::-webkit-slider-thumb {
   z-index: 2;
   background: radial-gradient(
     circle at var(--gx) var(--gy),
-    rgba(255, 255, 255, 0.34) 0%,
-    rgba(255, 255, 255, 0.08) 36%,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.05) 36%,
     transparent 68%
   );
-  mix-blend-mode: soft-light;
 }
 .walkman-shell.finish-obsidian::before {
   background: radial-gradient(
     circle at var(--gx) var(--gy),
-    rgba(255, 255, 255, 0.14) 0%,
-    rgba(255, 255, 255, 0.03) 38%,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(255, 255, 255, 0.025) 38%,
     transparent 68%
   );
-  mix-blend-mode: screen;
 }
 
 /* Inner chamfered CNC frame hairline */
