@@ -148,6 +148,17 @@ export function PlayerProvider({ children, songs = [], toggleLike, addComment })
     setIsFullscreen(false)
   }, [])
 
+  const startRadio = useCallback(() => {
+    const list = songsRef.current
+    if (list.length === 0) return
+    const cur = currentIndexRef.current
+    const pool = list.map((_, i) => i).filter((i) => i !== cur)
+    const nextIdx = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : 0
+    setPlayMode("SHUFFLE")
+    play(nextIdx)
+    setIsFullscreen(true)
+  }, [play])
+
   // Create audio element once
   useEffect(() => {
     const audio = new Audio()
@@ -300,6 +311,7 @@ export function PlayerProvider({ children, songs = [], toggleLike, addComment })
       isFullscreen,
       openFullscreen,
       closeFullscreen,
+      startRadio,
       playMode,
       setPlayMode,
       walkmanFinish,

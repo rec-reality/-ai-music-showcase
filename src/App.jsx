@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react"
-import { Routes, Route } from "react-router-dom"
+import { Routes, Route, Link, useLocation } from "react-router-dom"
 import { PlayerProvider, usePlayer } from "./context/PlayerContext"
 import useSongs from "./hooks/useSongs"
 import LoadingSpinner from "./components/LoadingSpinner"
@@ -10,41 +10,57 @@ import FullscreenPlayer from "./components/FullscreenPlayer"
 import AdminLogin from "./components/AdminLogin"
 import AdminDashboard from "./components/AdminDashboard"
 import SongForm from "./components/SongForm"
+import IssuesPage from "./pages/IssuesPage"
+import LabPage from "./pages/LabPage"
+import AboutPage from "./pages/AboutPage"
 import { getSongTheme } from "./artworks/themes"
+import { CURATED_CHAPTERS, matchesChapter } from "./data/editorial"
 
 function Gallery() {
   const { songs } = usePlayer()
-  const [activeGenre, setActiveGenre] = useState("ALL")
+  const [activeChapter, setActiveChapter] = useState("ALL")
 
-  const genres = useMemo(() => {
-    const unique = Array.from(new Set(songs.map((s) => s.genre).filter(Boolean)))
-    return ["ALL", ...unique]
+  const chapterCounts = useMemo(() => {
+    const counts = {}
+    for (const ch of CURATED_CHAPTERS) {
+      counts[ch.key] = songs.filter((s) => matchesChapter(s, ch.key)).length
+    }
+    return counts
   }, [songs])
 
   const filteredItems = useMemo(() => {
     return songs
       .map((song, originalIndex) => ({ song, originalIndex }))
-      .filter(({ song }) => activeGenre === "ALL" || song.genre === activeGenre)
-  }, [songs, activeGenre])
+      .filter(({ song }) => matchesChapter(song, activeChapter))
+  }, [songs, activeChapter])
 
   return (
     <main className="relative z-10 max-w-7xl mx-auto px-5 sm:px-10 pb-36">
-      {/* Minimal Editorial Genre Filter Strip */}
-      <div className="mb-8 flex items-center justify-between gap-4 border-b border-white/[0.07] pb-3 overflow-x-auto lyrics-scroll">
+      {/* Slim Curated Editorial Chapter Strip (5 chapters max — crisp breathing room) */}
+      <div className="mb-8 flex items-center justify-between gap-4 border-b border-white/[0.07] pb-3.5 overflow-x-auto lyrics-scroll">
         <div className="flex items-center gap-1.5 sm:gap-2">
-          {genres.map((g) => {
-            const active = g === activeGenre
+          {CURATED_CHAPTERS.map((ch) => {
+            const count = chapterCounts[ch.key] || 0
+            if (ch.key !== "ALL" && count === 0) return null
+            const active = ch.key === activeChapter
             return (
               <button
-                key={g}
-                onClick={() => setActiveGenre(g)}
-                className={`px-3.5 py-1.5 rounded-full text-xs tracking-wider transition whitespace-nowrap cursor-pointer ${
+                key={ch.key}
+                onClick={() => setActiveChapter(ch.key)}
+                className={`px-3.5 py-1.5 rounded-full text-xs tracking-wider transition whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
                   active
                     ? "bg-white text-black font-medium"
-                    : "text-white/50 hover:text-white/90 hover:bg-white/[0.06]"
+                    : "text-white/52 hover:text-white/90 hover:bg-white/[0.06]"
                 }`}
               >
-                {g === "ALL" ? `ALL (${songs.length})` : g}
+                <span>{ch.label}</span>
+                <span
+                  className={`font-mono-num text-[10px] ${
+                    active ? "text-black/55" : "text-white/30"
+                  }`}
+                >
+                  {count}
+                </span>
               </button>
             )
           })}
@@ -62,6 +78,57 @@ function Gallery() {
           <MusicCard key={song.id} song={song} index={originalIndex} />
         ))}
       </div>
+
+      {/* Subtle Editorial Discovery Strip */}
+      <section className="mt-16 sm:mt-20 pt-10 border-t border-white/[0.07] grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Link
+          to="/issues"
+          className="group p-5 rounded-2xl bg-white/[0.02] hover:bg-white/[0.045] border border-white/[0.07] hover:border-white/[0.16] transition"
+        >
+          <p className="font-mono-num text-[10px] tracking-[0.2em] uppercase text-white/35">
+            01 · ISSUES
+          </p>
+          <h3 className="text-base font-medium text-white/90 mt-1.5 flex items-center justify-between">
+            <span>声音特辑企划</span>
+            <span className="text-white/35 group-hover:text-white group-hover:translate-x-0.5 transition">→</span>
+          </h3>
+          <p className="text-xs text-white/45 mt-1.5 leading-relaxed">
+            《荒诞与反抗》《世界诗选》《午夜节拍》——按母题连播整张概念特辑。
+          </p>
+        </Link>
+
+        <Link
+          to="/lab"
+          className="group p-5 rounded-2xl bg-white/[0.02] hover:bg-white/[0.045] border border-white/[0.07] hover:border-white/[0.16] transition"
+        >
+          <p className="font-mono-num text-[10px] tracking-[0.2em] uppercase text-white/35">
+            02 · LAB ARCHIVE
+          </p>
+          <h3 className="text-base font-medium text-white/90 mt-1.5 flex items-center justify-between">
+            <span>炼音志 · Prompt 配方</span>
+            <span className="text-white/35 group-hover:text-white group-hover:translate-x-0.5 transition">→</span>
+          </h3>
+          <p className="text-xs text-white/45 mt-1.5 leading-relaxed">
+            拆解每首作品的诗歌出处、BPM、调性与 Suno 提示词配方，支持一键复制。
+          </p>
+        </Link>
+
+        <Link
+          to="/about"
+          className="group p-5 rounded-2xl bg-white/[0.02] hover:bg-white/[0.045] border border-white/[0.07] hover:border-white/[0.16] transition"
+        >
+          <p className="font-mono-num text-[10px] tracking-[0.2em] uppercase text-white/35">
+            03 · MANIFESTO
+          </p>
+          <h3 className="text-base font-medium text-white/90 mt-1.5 flex items-center justify-between">
+            <span>厂牌宣言与留声墙</span>
+            <span className="text-white/35 group-hover:text-white group-hover:translate-x-0.5 transition">→</span>
+          </h3>
+          <p className="text-xs text-white/45 mt-1.5 leading-relaxed">
+            阅读听众明信片，或在点歌许愿台留下你下一首想听被谱成歌的诗。
+          </p>
+        </Link>
+      </section>
     </main>
   )
 }
@@ -80,9 +147,14 @@ function EmptyState() {
 }
 
 function MainView() {
+  const { pathname } = useLocation()
   const { isFullscreen, songs, currentSong, openFullscreen } = usePlayer()
   const shareCheckedRef = useRef(false)
   const auraTheme = useMemo(() => getSongTheme(currentSong || songs[0]), [currentSong, songs])
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "auto" })
+  }, [pathname])
 
   // Handle ?song= share deep link
   useEffect(() => {
@@ -119,7 +191,17 @@ function MainView() {
 
       <div className={`min-h-screen relative z-10 ${isFullscreen ? "hidden" : ""}`}>
         <Header />
-        {songs.length === 0 ? <EmptyState /> : <Gallery />}
+        {songs.length === 0 ? (
+          <EmptyState />
+        ) : (
+          <Routes>
+            <Route index element={<Gallery />} />
+            <Route path="issues" element={<IssuesPage />} />
+            <Route path="lab" element={<LabPage />} />
+            <Route path="about" element={<AboutPage />} />
+            <Route path="*" element={<Gallery />} />
+          </Routes>
+        )}
         {songs.length > 0 && <PlayerBar />}
       </div>
 
@@ -158,11 +240,11 @@ function PublicSite() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<PublicSite />} />
       <Route path="/admin" element={<AdminLogin />} />
       <Route path="/admin/dashboard" element={<AdminDashboard />} />
       <Route path="/admin/songs/new" element={<SongForm />} />
       <Route path="/admin/songs/:id" element={<SongForm />} />
+      <Route path="/*" element={<PublicSite />} />
     </Routes>
   )
 }

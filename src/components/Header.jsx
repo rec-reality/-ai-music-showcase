@@ -1,13 +1,24 @@
+import { Link, useLocation } from "react-router-dom"
 import { usePlayer } from "../context/PlayerContext"
 import SongArtwork from "../artworks/covers"
 import { getSongTheme } from "../artworks/themes"
 
+const NAV_ITEMS = [
+  { to: "/",       label: "展厅",   en: "GALLERY" },
+  { to: "/issues", label: "特辑",   en: "ISSUES" },
+  { to: "/lab",    label: "炼音志", en: "LAB" },
+  { to: "/about",  label: "关于",   en: "ABOUT" },
+]
+
 export default function Header() {
-  const { songs = [], currentSong, isPlaying, openFullscreen } = usePlayer()
+  const { pathname } = useLocation()
+  const { songs = [], currentSong, isPlaying, openFullscreen, startRadio } = usePlayer()
   const featuredIndex = songs.findIndex((s) => s.title === "不畏风雨")
   const spotlightIdx = featuredIndex >= 0 ? featuredIndex : 0
   const spotlightSong = songs[spotlightIdx]
   const activeTheme = getSongTheme(currentSong || spotlightSong)
+
+  const isHome = pathname === "/"
 
   return (
     <header className="relative z-10 max-w-7xl mx-auto px-5 sm:px-10">
@@ -17,98 +28,174 @@ export default function Header() {
         style={{ background: "radial-gradient(ellipse at center, rgba(255,255,255,0.28) 0%, transparent 70%)" }}
       />
 
-      {/* Top Archival Navigation Strip */}
-      <div className="relative pt-6 pb-4 flex items-center justify-between border-b border-white/[0.07]">
-        <div className="flex items-center gap-3">
-          <span className="w-2 h-2 rounded-full bg-white/85" />
-          <span className="text-xs tracking-[0.28em] uppercase text-white/90 font-medium">
+      {/* Top Archival Masthead + Editorial Navigation */}
+      <div className="relative pt-5 pb-4 flex items-center justify-between gap-3 border-b border-white/[0.07]">
+        {/* Brand Lockup */}
+        <Link to="/" className="flex items-center gap-2.5 group shrink-0">
+          <span
+            className="w-2 h-2 rounded-full transition-colors duration-500"
+            style={{
+              background: isPlaying ? activeTheme.accent : "rgba(255,255,255,0.85)",
+              boxShadow: isPlaying ? `0 0 10px ${activeTheme.accent}` : "none",
+            }}
+          />
+          <span className="text-xs tracking-[0.28em] uppercase text-white/92 font-medium group-hover:text-white transition">
             AUDIOVERSE
           </span>
-          <span className="hidden sm:inline-block text-white/20">/</span>
-          <span className="hidden sm:inline-block text-[11px] tracking-[0.2em] text-white/45">
+          <span className="hidden xl:inline-block text-white/20">/</span>
+          <span className="hidden xl:inline-block text-[11px] tracking-[0.2em] text-white/42">
             声之维度
           </span>
-        </div>
+        </Link>
 
-        <div className="flex items-center gap-4">
-          <span className="hidden md:inline-block font-mono-num text-[11px] tracking-[0.16em] text-white/38 uppercase">
-            ARCHIVE VOL. 01 · LINING &amp; SUNO
-          </span>
-          {songs.length > 0 && (
-            <button
-              onClick={() => openFullscreen()}
-              className="group flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] hover:border-white/30 transition-all text-[11px] font-mono-num tracking-wider text-white/85 cursor-pointer"
-            >
-              <span
-                className="w-1.5 h-1.5 rounded-full transition-all"
-                style={{
-                  background: isPlaying ? activeTheme.accent : "rgba(255,255,255,0.45)",
-                  boxShadow: isPlaying ? `0 0 8px ${activeTheme.accent}` : "none",
-                }}
-              />
-              <span>WALKMAN STAGE</span>
-              <svg
-                className="w-3.5 h-3.5 text-white/45 group-hover:translate-x-0.5 transition-transform"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
+        {/* Desktop Editorial Channel Nav */}
+        <nav aria-label="主导航" className="hidden md:flex items-center gap-1 p-1 rounded-full bg-white/[0.03] border border-white/[0.07]">
+          {NAV_ITEMS.map((item) => {
+            const active = pathname === item.to
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={`px-3.5 py-1.5 rounded-full text-xs tracking-wider transition-all flex items-center gap-1.5 ${
+                  active
+                    ? "bg-white text-black font-medium shadow-sm"
+                    : "text-white/55 hover:text-white hover:bg-white/[0.06]"
+                }`}
               >
-                <path d="M5 12h14M13 5l7 7-7 7" />
-              </svg>
-            </button>
+                <span>{item.label}</span>
+                <span
+                  className={`font-mono-num text-[9px] tracking-[0.14em] ${
+                    active ? "text-black/55" : "text-white/28"
+                  }`}
+                >
+                  {item.en}
+                </span>
+              </Link>
+            )
+          })}
+        </nav>
+
+        {/* Right Controls: ON AIR Radio + Walkman Stage */}
+        <div className="flex items-center gap-2 shrink-0">
+          {songs.length > 0 && (
+            <>
+              <button
+                onClick={startRadio}
+                className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/12 bg-white/[0.03] hover:bg-white/[0.09] hover:border-white/25 transition-all text-[11px] tracking-wider text-white/75 hover:text-white cursor-pointer"
+                title="随机漫游 · 打开深夜随身听电台模式"
+              >
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-400" />
+                </span>
+                <span className="hidden sm:inline">漫游电台</span>
+                <span className="sm:hidden">漫游</span>
+              </button>
+
+              <button
+                onClick={() => openFullscreen()}
+                className="group flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-full border border-white/15 bg-white/[0.05] hover:bg-white/[0.12] hover:border-white/30 transition-all text-[11px] font-mono-num tracking-wider text-white/88 cursor-pointer"
+              >
+                <span
+                  className="w-1.5 h-1.5 rounded-full transition-all"
+                  style={{
+                    background: isPlaying ? activeTheme.accent : "rgba(255,255,255,0.45)",
+                    boxShadow: isPlaying ? `0 0 8px ${activeTheme.accent}` : "none",
+                  }}
+                />
+                <span className="hidden sm:inline">WALKMAN STAGE</span>
+                <span className="sm:hidden">WALKMAN</span>
+                <svg
+                  className="w-3.5 h-3.5 text-white/45 group-hover:translate-x-0.5 transition-transform"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                >
+                  <path d="M5 12h14M13 5l7 7-7 7" />
+                </svg>
+              </button>
+            </>
           )}
         </div>
       </div>
 
-      {/* Editorial Hero Lockup */}
-      <div className="pt-10 sm:pt-12 pb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-7">
-        <div>
-          <p className="font-mono-num text-[10px] sm:text-[11px] tracking-[0.24em] uppercase text-white/40 mb-3.5">
-            NEURAL SOUND EXHIBITION · CURATED EDITION
-          </p>
-          <h1
-            className="text-4xl sm:text-6xl font-light tracking-[0.22em] leading-none select-none bg-gradient-to-b from-white via-white/95 to-white/55 bg-clip-text text-transparent"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
-            AUDIOVERSE
-          </h1>
-          <p className="mt-4 max-w-xl text-xs sm:text-[15px] leading-relaxed text-white/50 font-light">
-            每一段旋律由神经网络塑形，在风格的边界之外，收藏声音的质感与温度。点击任意封面装入 Walkman 磁带机，开启沉浸双语听觉空间。
-          </p>
-        </div>
+      {/* Mobile Compact Editorial Nav Bar */}
+      <nav
+        aria-label="移动端主导航"
+        className="md:hidden pt-3 pb-1 flex items-center gap-1.5 overflow-x-auto lyrics-scroll"
+      >
+        {NAV_ITEMS.map((item) => {
+          const active = pathname === item.to
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={`px-3.5 py-1.5 rounded-full text-xs tracking-wider whitespace-nowrap transition ${
+                active
+                  ? "bg-white text-black font-medium"
+                  : "bg-white/[0.04] border border-white/[0.08] text-white/60"
+              }`}
+            >
+              {item.label}
+              <span className={`ml-1.5 font-mono-num text-[9px] ${active ? "text-black/55" : "text-white/30"}`}>
+                {item.en}
+              </span>
+            </Link>
+          )
+        })}
+      </nav>
 
-        {spotlightSong && (
-          <div className="flex items-center gap-3.5 p-2.5 pr-4 rounded-2xl border border-white/[0.08] bg-white/[0.025] backdrop-blur-md self-start lg:self-end max-w-full">
-            <div
-              onClick={() => openFullscreen(spotlightIdx)}
-              className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden border border-white/10 shrink-0 cursor-pointer"
+      {/* Editorial Hero Lockup (Home Gallery only) */}
+      {isHome && (
+        <div className="pt-8 sm:pt-12 pb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-7">
+          <div>
+            <p className="font-mono-num text-[10px] sm:text-[11px] tracking-[0.24em] uppercase text-white/40 mb-3.5">
+              NEURAL SOUND EXHIBITION · CURATED EDITION
+            </p>
+            <h1
+              className="text-4xl sm:text-6xl font-light tracking-[0.22em] leading-none select-none bg-gradient-to-b from-white via-white/95 to-white/55 bg-clip-text text-transparent"
+              style={{ fontFamily: "var(--font-display)" }}
             >
-              <SongArtwork song={spotlightSong} index={spotlightIdx} />
-            </div>
-            <div className="min-w-0">
-              <div className="font-mono-num text-[10px] tracking-[0.18em] uppercase text-white/40">
-                EDITOR&apos;S TAPE · SIDE A
-              </div>
-              <div className="text-sm font-medium text-white/95 truncate mt-0.5 max-w-[160px] sm:max-w-[200px]">
-                {spotlightSong.title}
-              </div>
-              <div className="text-[11px] text-white/45 truncate mt-0.5">
-                {spotlightSong.genre} · {spotlightSong.artist}
-              </div>
-            </div>
-            <button
-              onClick={() => openFullscreen(spotlightIdx)}
-              className="ml-1.5 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white text-black hover:scale-105 active:scale-95 transition-transform flex items-center justify-center shrink-0 cursor-pointer"
-              title="播放主打磁带并进入 Walkman 舞台"
-            >
-              <svg className="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M8 5.14v14l11-7-11-7z" />
-              </svg>
-            </button>
+              AUDIOVERSE
+            </h1>
+            <p className="mt-4 max-w-xl text-xs sm:text-[15px] leading-relaxed text-white/50 font-light">
+              文学、哲学与神经声学的独立声音画廊。每一段旋律由 AI 塑形，在风格的边界之外收藏声音的质感与温度。点击任意封面装入 Walkman 磁带机。
+            </p>
           </div>
-        )}
-      </div>
+
+          {spotlightSong && (
+            <div className="flex items-center gap-3.5 p-2.5 pr-4 rounded-2xl border border-white/[0.08] bg-white/[0.025] backdrop-blur-md self-start lg:self-end max-w-full">
+              <div
+                onClick={() => openFullscreen(spotlightIdx)}
+                className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden border border-white/10 shrink-0 cursor-pointer"
+              >
+                <SongArtwork song={spotlightSong} index={spotlightIdx} />
+              </div>
+              <div className="min-w-0">
+                <div className="font-mono-num text-[10px] tracking-[0.18em] uppercase text-white/40">
+                  EDITOR&apos;S TAPE · SIDE A
+                </div>
+                <div className="text-sm font-medium text-white/95 truncate mt-0.5 max-w-[160px] sm:max-w-[200px]">
+                  {spotlightSong.title}
+                </div>
+                <div className="text-[11px] text-white/45 truncate mt-0.5">
+                  {spotlightSong.genre} · {spotlightSong.artist}
+                </div>
+              </div>
+              <button
+                onClick={() => openFullscreen(spotlightIdx)}
+                className="ml-1.5 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white text-black hover:scale-105 active:scale-95 transition-transform flex items-center justify-center shrink-0 cursor-pointer"
+                title="播放主打磁带并进入 Walkman 舞台"
+              >
+                <svg className="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M8 5.14v14l11-7-11-7z" />
+                </svg>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </header>
   )
 }
