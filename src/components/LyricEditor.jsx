@@ -211,10 +211,15 @@ export default function LyricEditor({
       onChange(data.lyrics || [])
       setBulkText("")
       setShowBulk(false)
+      const maxT =
+        typeof data.maxTime === "number"
+          ? data.maxTime
+          : Math.max(0, ...(data.lyrics || []).map((l) => Number(l.time) || 0))
+      const covStr = songDuration > 0 ? ` · 覆盖至 ${fmt(maxT)} / ${fmt(songDuration)}` : ` · 覆盖至 ${fmt(maxT)}`
       setAlignNotice(
         mode === "complete"
-          ? `已完成 AI 听歌补全与全曲校准（共 ${data.lyrics?.length || 0} 行 · ${data.model || "Gemini"}），请点底部「保存并发布」入库`
-          : `已完成 AI 精确对齐（${data.lyrics?.length || 0} 行 · ${data.model || "Gemini"}），可使用下方微调条复核`
+          ? `已完成 AI 听歌补全与全曲校准（共 ${data.lyrics?.length || 0} 行${covStr} · ${data.model || "Gemini"}${data.continued ? " · 已自动续写后半段" : ""}），请点底部「保存并发布」入库`
+          : `已完成 AI 精确对齐（${data.lyrics?.length || 0} 行${covStr} · ${data.model || "Gemini"}），可使用下方微调条复核`
       )
     } catch (err) {
       setAlignError(err.message || "AI 自动对齐失败")
@@ -227,13 +232,28 @@ export default function LyricEditor({
     <div className="space-y-3 p-4 rounded-2xl bg-white/[0.02] border border-white/[0.08]">
       {/* Header Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <label className="text-xs font-medium text-white/75 tracking-wider uppercase">
             歌词时间轴工作台
           </label>
           <span className="font-mono-num text-[10px] px-2 py-0.5 rounded-full bg-white/[0.06] text-white/50">
             {lyrics.length} 行
           </span>
+          {lyrics.length > 0 && (() => {
+            const maxT = Math.max(0, ...lyrics.map((l) => Number(l.time) || 0))
+            const incomplete = songDuration > 60 && maxT < songDuration * 0.65
+            return (
+              <span
+                className={`font-mono-num text-[10px] px-2 py-0.5 rounded-full border ${
+                  incomplete
+                    ? "bg-amber-400/15 text-amber-300 border-amber-400/25"
+                    : "bg-emerald-500/12 text-emerald-300 border-emerald-500/20"
+                }`}
+              >
+                覆盖至 {fmt(maxT)}{songDuration > 0 ? ` / ${fmt(songDuration)}` : ""}
+              </span>
+            )
+          })()}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

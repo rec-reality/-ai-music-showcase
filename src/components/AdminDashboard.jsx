@@ -36,6 +36,29 @@ function diagnoseLyrics(song) {
     }
   }
 
+  // Detect stuck duplicate timestamp clusters (e.g., AI jammed multiple lines onto 1:06)
+  const tsCounts = new Map()
+  for (const t of times) {
+    const key = Math.round(t)
+    tsCounts.set(key, (tsCounts.get(key) || 0) + 1)
+  }
+  let maxCluster = 0
+  let clusterSec = 0
+  for (const [sec, cnt] of tsCounts.entries()) {
+    if (cnt > maxCluster) {
+      maxCluster = cnt
+      clusterSec = sec
+    }
+  }
+  if (maxCluster >= 6) {
+    return {
+      status: "uncalibrated",
+      label: "时间戳卡死堆积",
+      detail: `${maxCluster} 行挤在 ${formatDuration(clusterSec)}`,
+      needsFix: true,
+    }
+  }
+
   // Detect truncated / incomplete lyrics (ends before 65% of song duration or very few lines)
   if (dur > 60 && maxTime < dur * 0.65) {
     return {
@@ -189,7 +212,15 @@ export default function AdminDashboard() {
       throw new Error(`《${song.title}》保存失败: ${d.error || saveRes.status}`)
     }
 
-    return alignData.lyrics?.length || 0
+    return {
+      count: alignData.lyrics?.length || 0,
+      maxTime:
+        typeof alignData.maxTime === "number"
+          ? alignData.maxTime
+          : Math.max(0, ...(alignData.lyrics || []).map((l) => Number(l.time) || 0)),
+      model: alignData.model || "Gemini",
+      continued: Boolean(alignData.continued),
+    }
   }
 
   async function handleFixSingle(song, mode = "complete") {
@@ -197,8 +228,13 @@ export default function AdminDashboard() {
     setNotice("")
     setFixingId(song.id)
     try {
-      const count = await runAiFixForSong(song, mode)
-      setNotice(`《${song.title}》已完成 AI 听歌补全与时间轴校准（共 ${count} 行，已自动保存）`)
+      const result = await runAiFixForSong(song, mode)
+      const cov = song.duration
+        ? ` · 覆盖至 ${formatDuration(result.maxTime)} / ${formatDuration(song.duration)}`
+        : ` · 覆盖至 ${formatDuration(result.maxTime)}`
+      setNotice(
+        `《${song.title}》已完成 AI 听歌补全与时间轴校准（共 ${result.count} 行${cov} · ${result.model}${result.continued ? " · 自动续写后半段" : ""}，已自动保存）`
+      )
       await fetchSongs()
     } catch (e) {
       setError(e.message)

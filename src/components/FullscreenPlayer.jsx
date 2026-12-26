@@ -58,7 +58,11 @@ export default function FullscreenPlayer() {
       const gap = dur / (lines.length + 1)
       return lines.map((t, i) => ({ time: gap * (i + 1), text: t }))
     }
-    return Array.isArray(raw) ? raw : []
+    if (!Array.isArray(raw)) return []
+    return raw
+      .filter((l) => l && typeof l.text === "string" && l.text.trim())
+      .map((l) => ({ ...l, time: Math.max(0, Number(l.time) || 0) }))
+      .sort((a, b) => a.time - b.time)
   }, [currentSong?.lyrics, currentSong?.duration])
 
   const theme = useMemo(() => getSongTheme(currentSong), [currentSong])
@@ -75,6 +79,7 @@ export default function FullscreenPlayer() {
 
   useEffect(() => {
     lastScrolledIdxRef.current = -1
+    userScrollingUntilRef.current = 0
   }, [currentSong?.id])
 
   // Active lyric index
@@ -98,12 +103,17 @@ export default function FullscreenPlayer() {
 
     const immediate = lastScrolledIdxRef.current === -1
     lastScrolledIdxRef.current = activeLyricIdx
-    const scrollTop = target.offsetTop - container.clientHeight * 0.36
+    const containerRect = container.getBoundingClientRect()
+    const targetRect = target.getBoundingClientRect()
+    const scrollTop =
+      container.scrollTop +
+      (targetRect.top - containerRect.top) -
+      container.clientHeight * 0.36
     container.scrollTo({
       top: Math.max(0, scrollTop),
       behavior: immediate ? "auto" : "smooth",
     })
-  }, [activeLyricIdx, isFullscreen, rightTab, mobileMode, currentSong?.id])
+  }, [activeLyricIdx, isFullscreen, rightTab, mobileMode, currentSong?.id, lyrics.length])
 
   // 60fps inertial cassette reel rotation
   useEffect(() => {
@@ -505,7 +515,7 @@ export default function FullscreenPlayer() {
                   ref={lyricsScrollRef}
                   onWheel={() => { userScrollingUntilRef.current = Date.now() + 3200 }}
                   onTouchStart={() => { userScrollingUntilRef.current = Date.now() + 3200 }}
-                  className="lyrics-scroll h-full overflow-y-auto py-[20vh] pr-3 space-y-6"
+                  className="lyrics-scroll relative h-full overflow-y-auto py-[20vh] pr-3 space-y-6"
                 >
                   {lyrics.map((line, i) => {
                     const dist = activeLyricIdx >= 0 ? Math.abs(i - activeLyricIdx) : 2
